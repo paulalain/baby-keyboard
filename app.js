@@ -213,7 +213,9 @@ function drawParticle(p, scale, alpha) {
       if (p.face) drawFace(r);
       break;
     case 'square':
-      ctx.beginPath(); ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, r * 0.3);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, r * 0.3);
+      else ctx.rect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8);
       fillShape(r, p.hue);
       if (p.face) drawFace(r * 0.9);
       break;
@@ -628,28 +630,28 @@ $('#go').addEventListener('click', async () => {
   settings.sensitivity = parseFloat($('#opt-sensitivity').value) || 1;
   saveSettings();
 
-  initAudio();
-  if (actx.state === 'suspended') await actx.resume();
-
-  await enterFullscreen();
-
-  if (settings.mic && !mic.analyser) {
-    try {
-      await initMic();
-    } catch (err) {
-      const box = $('#mic-error');
-      box.hidden = false;
-      box.textContent = 'Micro indisponible : ' + (err.message || err.name) +
-        ' (astuce : ouvrir via http://localhost, voir README).';
-      settings.mic = false;
-    }
-  }
-
-  keepAwake();
+  // On démarre tout de suite, sans attendre les permissions (micro, plein écran)
   started = true;
   document.body.classList.add('playing');
   $('#start').hidden = true;
   $('#go').blur();
+
+  try {
+    initAudio();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (err) {
+    console.warn('Audio indisponible', err);
+  }
+
+  enterFullscreen();
+  keepAwake();
+
+  if (settings.mic && actx && !mic.analyser) {
+    initMic().catch((err) => {
+      console.warn('Micro indisponible', err);
+      settings.mic = false;
+    });
+  }
 
   // petit accueil
   for (let i = 0; i < 6; i++) setTimeout(() => spawnShape(), i * 120);

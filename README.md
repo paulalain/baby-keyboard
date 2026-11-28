@@ -83,20 +83,7 @@ Mission Control / Launchpad / brightness / volume keys, the 🌐 key, trackpad g
 3. System Settings › Keyboard: turn on **Use F1, F2, etc. keys as standard function keys** (the top row keys then reach the app),
    and set **Press 🌐 key to** › Do Nothing.
 4. System Settings › Trackpad › More Gestures: turn off the swipes.
-5. Cmd+Tab can only be disabled with a third-party tool: see below.
-
-### Full lock on a Mac, only for this app (Karabiner-Elements)
-
-1. In Chrome, open the site and install it as an app (install icon in the address bar, or
-   menu › Cast, save and share › **Install page as app**). It opens in its own window, named *Bébé Clavier*.
-2. Install [Karabiner-Elements](https://karabiner-elements.pqrs.org/) (`brew install --cask karabiner-elements`)
-   and grant the permissions it asks for.
-3. Copy `mac/karabiner-bebe-clavier.json` to `~/.config/karabiner/assets/complex_modifications/`, then in
-   Karabiner › Complex Modifications › **Add predefined rule**, enable *Bébé Clavier*.
-
-While the *Bébé Clavier* app is in front, the whole top row (sound, brightness, Mission Control, Spotlight,
-dictation, media) and every Cmd / Ctrl shortcut (Cmd+Tab, Cmd+Q, Cmd+Space, Ctrl+arrows…) do nothing.
-Everywhere else the Mac behaves normally. The Touch ID / power button can't be blocked.
+5. Cmd+Tab can only be disabled with a third-party tool such as Karabiner-Elements.
 
 On an iPad, Guided Access locks everything.
 
@@ -106,8 +93,6 @@ On an iPad, Guided Access locks everything.
 - `style.css` — styles
 - `music.js` — Music mode (keyboard rows, sampled instruments, synthesized drums and effects)
 - `audio/piano`, `audio/guitar`, `audio/other` — instrument samples
-- `manifest.webmanifest`, `icons/` — lets Chrome install the site as an app
-- `mac/karabiner-bebe-clavier.json` — Karabiner-Elements rule that blocks macOS keys in the app
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names
 - `scripts/generate_voices.py` — regenerates the recordings

@@ -68,11 +68,24 @@ and any speech recognition error.
 
 ## Baby safety
 
-- Fullscreen + keyboard lock (Chrome/Edge): **hold Escape** to exit.
-- The screen stays on (Wake Lock).
-- Confirmation before closing the tab.
-- System shortcuts (Cmd+Q, Cmd+Tab…) cannot be blocked by a web page:
-  for a full lock, use Guided Access (iPad) or a kiosk mode.
+- Fullscreen + keyboard lock (Chrome/Edge): keys and browser shortcuts (Cmd+W, Cmd+T…) go to the app.
+- **Escape + Q pressed together** is the only way out: it returns to the start screen (also to switch mode).
+  Escape alone does nothing.
+- If the browser leaves fullscreen anyway (e.g. Escape held down in Chrome), the app goes back to
+  fullscreen on the next key press or touch.
+- The screen stays on (Wake Lock), and closing the tab asks for confirmation.
+
+What a web page **cannot** block (handled by macOS before the browser): Cmd+Tab, Cmd+Q, Cmd+Space,
+Mission Control / Launchpad / brightness / volume keys, the 🌐 key, trackpad gestures. To reduce that on a Mac:
+
+1. Chrome menu › **Warn Before Quitting (⌘Q)**: Cmd+Q must then be held down.
+2. System Settings › Keyboard › **Keyboard Shortcuts…**: uncheck Mission Control, Spotlight, Launchpad & Dock…
+3. System Settings › Keyboard: turn on **Use F1, F2, etc. keys as standard function keys** (the top row keys then reach the app),
+   and set **Press 🌐 key to** › Do Nothing.
+4. System Settings › Trackpad › More Gestures: turn off the swipes.
+5. Cmd+Tab can only be disabled with a third-party tool such as Karabiner-Elements.
+
+On an iPad, Guided Access locks everything.
 
 ## Files
 

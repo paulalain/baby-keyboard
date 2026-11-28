@@ -341,7 +341,10 @@ const Music = (() => {
     trigger(KEYS.get(code), e.clientX, e.clientY);
   }
 
+  let loaded = false;
   function load() {
+    if (loaded) return;
+    loaded = true;
     piano.load();
     guitar.load();
     for (const name of OTHER_SAMPLES) loadBuffer(`audio/other/${name}.mp3`).then((b) => otherBuffers.set(name, b)).catch(() => {});

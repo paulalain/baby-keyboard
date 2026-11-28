@@ -743,11 +743,46 @@ function onKeyInput(e) {
   playNote(note, p.type === 'bubble' ? 'sine' : 'triangle');
 }
 
+// ---------- Lock: only Escape + Q (pressed together) leaves the app ----------
+let escapeDown = false;
+let qDown = false;
+let exiting = false;        // true while leaving on purpose (Escape + Q)
+let fullscreenLost = false; // fullscreen was left by accident: restored on the next key / touch
+
+function quitToMenu() {
+  exiting = true;
+  started = false;
+  escapeDown = qDown = false;
+  try { navigator.keyboard?.unlock(); } catch (_) {}
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  document.body.classList.remove('playing');
+  $('#start').hidden = false;
+  fsBtn.hidden = true;
+  if (ear) ear.hidden = true;
+  try { listener.rec?.abort(); } catch (_) {} // onend won't restart: started is false
+  window.speechSynthesis?.cancel();
+}
+
+// A key press / touch is a user gesture, so the browser lets us go back to fullscreen
+function restoreFullscreen() {
+  if (fullscreenLost && started) {
+    fullscreenLost = false;
+    enterFullscreen();
+  }
+}
+
+window.addEventListener('blur', () => { escapeDown = qDown = false; });
+
 let lastKeyTime = 0;
 window.addEventListener('keydown', (e) => {
   if (!started) return;
   e.preventDefault();
   e.stopPropagation();
+  if (e.code === 'Escape') escapeDown = true;
+  if (e.code === 'KeyQ') qDown = true;
+  if (escapeDown && qDown) { quitToMenu(); return; }
+  if (e.code === 'Escape') return; // Escape alone does nothing
+  restoreFullscreen();
   if (isMusicMode()) { Music.onKey(e); return; }
   const now = performance.now();
   if (now - lastKeyTime < KEY_THROTTLE_MS) return;
@@ -757,12 +792,19 @@ window.addEventListener('keydown', (e) => {
   ensureListening();
 }, { capture: true });
 
-window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { capture: true });
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Escape') escapeDown = false;
+  if (e.code === 'KeyQ') qDown = false;
+  // macOS doesn't send keyup for keys released while Cmd is held: reset on Cmd release
+  if (e.key === 'Meta') qDown = false;
+  if (started) e.preventDefault();
+}, { capture: true });
 
 // ---------- Touch / mouse ----------
 let lastTrail = 0, lastTrailShape = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
+  restoreFullscreen();
   if (isMusicMode()) { Music.onPointer(e); return; }
   ensureListening();
   if (!canSpawn()) return;
@@ -879,12 +921,14 @@ const fsBtn = $('#fullscreen-btn');
 async function enterFullscreen() {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    // Chrome/Edge: capture Escape & co. (Escape must then be held to exit)
+    // Chrome/Edge: in fullscreen, send (almost) every key to the page, including
+    // Escape and browser shortcuts like Cmd+W / Cmd+T, instead of the browser
     if (navigator.keyboard?.lock) await navigator.keyboard.lock();
   } catch (_) { /* not a big deal */ }
 }
 
 document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && started && !exiting) fullscreenLost = true;
   fsBtn.hidden = !started || !!document.fullscreenElement;
 });
 fsBtn.addEventListener('click', enterFullscreen);
@@ -934,6 +978,8 @@ $('#go').addEventListener('click', async () => {
 
   // Start right away, without waiting for permissions (mic, fullscreen)
   started = true;
+  exiting = false;
+  fullscreenLost = false;
   document.body.classList.add('playing');
   $('#start').hidden = true;
   $('#go').blur();

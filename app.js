@@ -1,0 +1,659 @@
+'use strict';
+
+/* =========================================================
+   Bébé Clavier — formes aléatoires au clavier + réaction au son
+   ========================================================= */
+
+// ---------- Utilitaires ----------
+const $ = (s) => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const easeOutBack = (t) => {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
+function weightedPick(table) {
+  const total = table.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [v, w] of table) { if ((r -= w) <= 0) return v; }
+  return table[0][0];
+}
+
+// ---------- Données ----------
+const ANIMALS = [
+  ['🐶', 'chien'], ['🐱', 'chat'], ['🐭', 'souris'], ['🐰', 'lapin'], ['🦊', 'renard'],
+  ['🐻', 'ours'], ['🐼', 'panda'], ['🐨', 'koala'], ['🐯', 'tigre'], ['🦁', 'lion'],
+  ['🐮', 'vache'], ['🐷', 'cochon'], ['🐸', 'grenouille'], ['🐵', 'singe'], ['🐔', 'poule'],
+  ['🐧', 'pingouin'], ['🐤', 'poussin'], ['🦆', 'canard'], ['🦉', 'hibou'], ['🐴', 'cheval'],
+  ['🦄', 'licorne'], ['🐝', 'abeille'], ['🦋', 'papillon'], ['🐌', 'escargot'], ['🐞', 'coccinelle'],
+  ['🐢', 'tortue'], ['🐙', 'pieuvre'], ['🐠', 'poisson'], ['🐬', 'dauphin'], ['🐳', 'baleine'],
+  ['🦒', 'girafe'], ['🐘', 'éléphant'], ['🦓', 'zèbre'], ['🐑', 'mouton'], ['🦀', 'crabe'],
+];
+
+const SHAPE_WEIGHTS = [
+  ['bubble', 3], ['circle', 2], ['square', 1.5], ['triangle', 1.5],
+  ['star', 2], ['heart', 1.5], ['animal', 3],
+];
+
+// Gamme pentatonique (Do majeur) : toujours harmonieux, quoi que bébé tape
+const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+const MAX_PARTICLES = 220;
+const KEY_THROTTLE_MS = 70;
+
+// ---------- Réglages ----------
+const settings = { sound: true, mic: true, voice: true, sensitivity: 1 };
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem('baby-keyboard') || '{}'));
+} catch (_) { /* stockage indisponible */ }
+
+function saveSettings() {
+  try { localStorage.setItem('baby-keyboard', JSON.stringify(settings)); } catch (_) {}
+}
+
+// ---------- Canvas ----------
+const canvas = $('#scene');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0;
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Particules ----------
+const particles = [];
+
+function addParticle(p) {
+  particles.push(p);
+  if (particles.length > MAX_PARTICLES) {
+    // on retire d'abord les plus anciennes formes (en fondu rapide)
+    const old = particles.find((q) => !q.dying && q.type !== 'confetti');
+    if (old) { old.dying = true; old.life = Math.min(old.life, old.age + 0.3); }
+    else particles.shift();
+  }
+}
+
+function spawnShape(opts = {}) {
+  const type = opts.type || weightedPick(SHAPE_WEIGHTS);
+  const minDim = Math.min(W, H);
+  const size = opts.size || rand(minDim * 0.06, minDim * 0.14);
+  const margin = size * 1.2;
+  const hue = opts.hue ?? rand(0, 360);
+
+  const p = {
+    type,
+    x: opts.x ?? rand(margin, W - margin),
+    y: opts.y ?? rand(margin, H - margin),
+    vx: rand(-25, 25),
+    vy: rand(-25, 25),
+    size,
+    rot: rand(-0.4, 0.4),
+    vr: rand(-0.7, 0.7),
+    hue,
+    age: 0,
+    life: rand(4, 7),
+    face: (type === 'circle' || type === 'square' || type === 'star' || type === 'heart') && Math.random() < 0.45,
+    phase: rand(0, Math.PI * 2),
+    silent: !!opts.silent,
+  };
+
+  if (type === 'bubble') {
+    p.vy = rand(-90, -40);
+    p.vx = rand(-15, 15);
+    p.vr = 0;
+    p.life = rand(5, 9);
+  }
+  if (type === 'animal') {
+    const [emoji, name] = opts.animal || pick(ANIMALS);
+    p.emoji = emoji; p.name = name;
+    p.vr = rand(-0.2, 0.2);
+    p.size *= 1.25;
+  }
+  if (type === 'letter') {
+    p.text = opts.text;
+    p.vr = rand(-0.15, 0.15);
+    p.size *= 1.4;
+  }
+
+  addParticle(p);
+  burst(p.x, p.y, hue, 10);
+  return p;
+}
+
+function burst(x, y, hue, n = 12, power = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2);
+    const sp = rand(120, 380) * power;
+    particles.push({
+      type: 'confetti',
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      size: rand(3, 8),
+      hue: (hue + rand(-40, 40) + 360) % 360,
+      rot: rand(0, 6), vr: rand(-8, 8),
+      age: 0, life: rand(0.7, 1.3),
+    });
+  }
+}
+
+// ---------- Dessin des formes ----------
+const color = (h, l = 60, a = 1) => `hsla(${h}, 90%, ${l}%, ${a})`;
+
+function starPath(r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+}
+
+function heartPath(r) {
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.9);
+  ctx.bezierCurveTo(-r * 1.4, 0, -r * 0.75, -r * 1.1, 0, -r * 0.4);
+  ctx.bezierCurveTo(r * 0.75, -r * 1.1, r * 1.4, 0, 0, r * 0.9);
+  ctx.closePath();
+}
+
+function trianglePath(r) {
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 1.05);
+  }
+  ctx.closePath();
+}
+
+function drawFace(r) {
+  ctx.fillStyle = 'rgba(30, 20, 60, 0.85)';
+  const ey = -r * 0.12, ex = r * 0.28, er = r * 0.09;
+  ctx.beginPath(); ctx.arc(-ex, ey, er, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(30, 20, 60, 0.85)';
+  ctx.lineWidth = r * 0.08;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  // joues
+  ctx.fillStyle = 'rgba(255, 120, 160, 0.45)';
+  ctx.beginPath(); ctx.arc(-r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
+}
+
+function fillShape(r, h) {
+  ctx.fillStyle = color(h, 60);
+  ctx.fill();
+  ctx.lineWidth = Math.max(2, r * 0.07);
+  ctx.strokeStyle = color(h, 85, 0.9);
+  ctx.stroke();
+}
+
+function drawParticle(p, scale, alpha) {
+  const r = p.size * scale;
+  if (r <= 0.5) return;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rot);
+
+  switch (p.type) {
+    case 'circle':
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      fillShape(r, p.hue);
+      if (p.face) drawFace(r);
+      break;
+    case 'square':
+      ctx.beginPath(); ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, r * 0.3);
+      fillShape(r, p.hue);
+      if (p.face) drawFace(r * 0.9);
+      break;
+    case 'triangle':
+      trianglePath(r); fillShape(r, p.hue);
+      break;
+    case 'star':
+      starPath(r); fillShape(r, p.hue);
+      if (p.face) drawFace(r * 0.55);
+      break;
+    case 'heart':
+      heartPath(r); fillShape(r, p.hue);
+      if (p.face) { ctx.translate(0, -r * 0.1); drawFace(r * 0.6); }
+      break;
+    case 'bubble': {
+      const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.05, 0, 0, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.85)');
+      g.addColorStop(0.35, color(p.hue, 75, 0.25));
+      g.addColorStop(1, color(p.hue, 65, 0.6));
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = g; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, r * 0.05);
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.18, r * 0.1, -0.7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+      break;
+    }
+    case 'animal':
+      ctx.font = `${r * 2}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, r * 0.08);
+      break;
+    case 'letter':
+      ctx.font = `900 ${r * 2}px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = r * 0.16;
+      ctx.strokeStyle = '#fff';
+      ctx.strokeText(p.text, 0, r * 0.08);
+      ctx.fillStyle = color(p.hue, 55);
+      ctx.fillText(p.text, 0, r * 0.08);
+      break;
+    case 'confetti':
+      ctx.fillStyle = color(p.hue, 65);
+      ctx.fillRect(-r, -r * 0.5, r * 2, r);
+      break;
+  }
+  ctx.restore();
+}
+
+// ---------- Audio ----------
+let actx = null, master = null;
+let selfSoundUntil = 0; // pour ignorer nos propres sons captés par le micro
+
+function initAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  master = actx.createGain();
+  master.gain.value = 0.6;
+  master.connect(actx.destination);
+}
+
+function markSelfSound(ms) {
+  selfSoundUntil = Math.max(selfSoundUntil, performance.now() + ms);
+}
+
+function playNote(freq, type = 'sine', dur = 0.9, vol = 0.22) {
+  if (!settings.sound || !actx) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+  // petite harmonique pour un son de « carillon »
+  const o2 = actx.createOscillator();
+  const g2 = actx.createGain();
+  o2.frequency.value = freq * 2;
+  g2.gain.setValueAtTime(0, t);
+  g2.gain.linearRampToValueAtTime(vol * 0.25, t + 0.01);
+  g2.gain.exponentialRampToValueAtTime(0.0008, t + dur * 0.5);
+  o2.connect(g2).connect(master);
+  o2.start(t);
+  o2.stop(t + dur);
+  markSelfSound(dur * 1000 * 0.6);
+}
+
+function playPop() {
+  if (!settings.sound || !actx) return;
+  const t = actx.currentTime;
+  const o = actx.createOscillator();
+  const g = actx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(400, t);
+  o.frequency.exponentialRampToValueAtTime(1400, t + 0.08);
+  g.gain.setValueAtTime(0.18, t);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + 0.12);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.15);
+  markSelfSound(200);
+}
+
+let frVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const voices = speechSynthesis.getVoices();
+  frVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('fr')) || null;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+
+function speak(text) {
+  if (!settings.voice || !('speechSynthesis' in window)) return;
+  if (speechSynthesis.speaking) return; // pas de file d'attente interminable
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'fr-FR';
+  if (frVoice) u.voice = frVoice;
+  u.rate = 0.9;
+  u.pitch = 1.3;
+  u.volume = 0.9;
+  speechSynthesis.speak(u);
+  markSelfSound(1200);
+}
+
+// ---------- Micro ----------
+const mic = {
+  analyser: null,
+  timeBuf: null,
+  freqBuf: null,
+  floor: 0.01,  // bruit de fond estimé (adaptatif)
+  level: 0,     // niveau lissé 0..1
+  prevRaw: 0,
+  hue: 200,     // teinte suivant la hauteur du son
+  lastSpawn: 0,
+  lastClap: 0,
+};
+
+async function initMic() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Micro non supporté par ce navigateur.');
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
+  });
+  const src = actx.createMediaStreamSource(stream);
+  mic.analyser = actx.createAnalyser();
+  mic.analyser.fftSize = 2048;
+  mic.analyser.smoothingTimeConstant = 0.6;
+  src.connect(mic.analyser);
+  mic.timeBuf = new Float32Array(mic.analyser.fftSize);
+  mic.freqBuf = new Uint8Array(mic.analyser.frequencyBinCount);
+}
+
+function updateMic(now) {
+  if (!mic.analyser || !settings.mic) { mic.level *= 0.9; return; }
+
+  mic.analyser.getFloatTimeDomainData(mic.timeBuf);
+  let sum = 0;
+  for (let i = 0; i < mic.timeBuf.length; i++) sum += mic.timeBuf[i] * mic.timeBuf[i];
+  const rms = Math.sqrt(sum / mic.timeBuf.length);
+
+  // bruit de fond : descend vite, remonte très lentement
+  mic.floor = rms < mic.floor ? rms : mic.floor + (rms - mic.floor) * 0.0015;
+
+  const raw = clamp(((rms - mic.floor * 1.5) / 0.12) * settings.sensitivity, 0, 1);
+  mic.level = Math.max(raw, mic.level * 0.92);
+
+  // hauteur dominante -> couleur
+  if (raw > 0.05) {
+    mic.analyser.getByteFrequencyData(mic.freqBuf);
+    let maxV = 0, maxI = 0;
+    const hzPerBin = actx.sampleRate / mic.analyser.fftSize;
+    const lo = Math.floor(80 / hzPerBin), hi = Math.floor(2000 / hzPerBin);
+    for (let i = lo; i < hi; i++) if (mic.freqBuf[i] > maxV) { maxV = mic.freqBuf[i]; maxI = i; }
+    const hz = maxI * hzPerBin;
+    if (hz > 0) {
+      const target = clamp((Math.log2(hz / 80) / Math.log2(2000 / 80)) * 300, 0, 300);
+      mic.hue += (target - mic.hue) * 0.15;
+    }
+  }
+
+  const ignoring = now < selfSoundUntil;
+
+  // son soutenu (voix, chant) -> bulles qui montent
+  if (!ignoring && raw > 0.2 && now - mic.lastSpawn > 260 - raw * 180) {
+    mic.lastSpawn = now;
+    const n = 1 + Math.floor(raw * 2.5);
+    for (let i = 0; i < n; i++) {
+      spawnShape({
+        type: 'bubble',
+        x: rand(W * 0.1, W * 0.9),
+        y: H + 40,
+        size: rand(20, 50) * (0.7 + raw),
+        hue: (mic.hue + rand(-30, 30) + 360) % 360,
+        silent: true,
+      });
+    }
+  }
+
+  // son fort et soudain (clap, cri de joie) -> explosion de confettis
+  if (!ignoring && raw > 0.75 && raw - mic.prevRaw > 0.35 && now - mic.lastClap > 500) {
+    mic.lastClap = now;
+    const x = rand(W * 0.25, W * 0.75), y = rand(H * 0.25, H * 0.75);
+    burst(x, y, mic.hue, 40, 1.6);
+    spawnShape({ type: 'star', x, y, hue: mic.hue, silent: true });
+  }
+  mic.prevRaw = raw;
+}
+
+// ---------- Réactions aux touches ----------
+function hashKey(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+function onKeyInput(e) {
+  const key = e.key || '';
+  const isChar = key.length === 1 && /[\p{L}\p{N}]/u.test(key);
+  const note = NOTES[hashKey(e.code || key) % NOTES.length];
+
+  let p;
+  if (isChar && Math.random() < 0.35) {
+    p = spawnShape({ type: 'letter', text: key.toUpperCase() });
+    speak(key.toUpperCase());
+  } else {
+    p = spawnShape();
+    if (p.type === 'animal') speak(p.name);
+  }
+
+  // Espace / Entrée : petite pluie de bulles en plus
+  if (key === ' ' || key === 'Enter') {
+    for (let i = 0; i < 5; i++) {
+      spawnShape({ type: 'bubble', x: rand(0, W), y: H + 40, size: rand(25, 55), silent: true });
+    }
+  }
+
+  playNote(note, p.type === 'bubble' ? 'sine' : 'triangle');
+}
+
+let lastKeyTime = 0;
+window.addEventListener('keydown', (e) => {
+  if (!started) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const now = performance.now();
+  if (now - lastKeyTime < KEY_THROTTLE_MS) return;
+  if (e.repeat && now - lastKeyTime < 200) return; // touche maintenue : on ralentit
+  lastKeyTime = now;
+  onKeyInput(e);
+}, { capture: true });
+
+window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { capture: true });
+
+// ---------- Toucher / souris ----------
+let lastTrail = 0, lastTrailShape = 0;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!started) return;
+  const p = spawnShape({ x: e.clientX, y: e.clientY });
+  if (p.type === 'animal') speak(p.name);
+  playNote(pick(NOTES), 'triangle');
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!started || !e.buttons) return;
+  const now = performance.now();
+  if (now - lastTrail > 30) {
+    lastTrail = now;
+    burst(e.clientX, e.clientY, (now / 10) % 360, 3, 0.4);
+  }
+  if (now - lastTrailShape > 300) {
+    lastTrailShape = now;
+    spawnShape({ x: e.clientX, y: e.clientY, type: 'bubble', size: rand(20, 40) });
+    playNote(pick(NOTES), 'sine', 0.5, 0.12);
+  }
+});
+window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---------- Boucle d'animation ----------
+let bgHue = 230;
+
+function update(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.age += dt;
+
+    if (p.type === 'confetti') {
+      p.vy += 500 * dt;
+      p.vx *= 1 - 1.5 * dt;
+    } else if (p.type === 'bubble') {
+      p.vx = Math.sin(p.age * 2 + p.phase) * 30;
+    } else {
+      // rebond doux sur les bords
+      if (p.x < p.size || p.x > W - p.size) p.vx = -p.vx;
+      if (p.y < p.size || p.y > H - p.size) p.vy = -p.vy;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+
+    const offTop = p.type === 'bubble' && p.y < -p.size * 2;
+    if (p.age >= p.life || offTop) {
+      if (p.type === 'bubble' && !offTop) {
+        burst(p.x, p.y, p.hue, 8, 0.6);
+        if (!p.silent) playPop();
+      }
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function render(now, dt) {
+  // fond qui change doucement de couleur
+  bgHue = (bgHue + dt * 4) % 360;
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, `hsl(${bgHue}, 55%, 12%)`);
+  g.addColorStop(1, `hsl(${(bgHue + 60) % 360}, 55%, 8%)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // halo qui suit le son
+  if (mic.level > 0.02) {
+    const R = Math.min(W, H) * (0.25 + mic.level * 0.6);
+    const halo = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R);
+    halo.addColorStop(0, `hsla(${mic.hue}, 90%, 60%, ${mic.level * 0.55})`);
+    halo.addColorStop(1, `hsla(${mic.hue}, 90%, 60%, 0)`);
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, W, H);
+
+    // anneaux concentriques qui pulsent
+    ctx.save();
+    ctx.strokeStyle = `hsla(${(mic.hue + 40) % 360}, 90%, 70%, ${mic.level * 0.5})`;
+    ctx.lineWidth = 4 + mic.level * 10;
+    for (let k = 0; k < 3; k++) {
+      ctx.beginPath();
+      ctx.arc(W / 2, H / 2, R * (0.35 + k * 0.25) * (1 + Math.sin(now / 200 + k) * 0.05), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  const pulse = 1 + mic.level * 0.35;
+  for (const p of particles) {
+    if (p.type === 'confetti') {
+      drawParticle(p, 1, clamp(1 - p.age / p.life, 0, 1));
+      continue;
+    }
+    const tIn = clamp(p.age / 0.45, 0, 1);
+    const pop = easeOutBack(tIn);
+    const fade = clamp((p.life - p.age) / 0.7, 0, 1);
+    const wobble = p.type === 'animal' ? 1 + Math.sin(p.age * 5 + p.phase) * 0.05 : 1;
+    drawParticle(p, pop * wobble * pulse, fade);
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  updateMic(now);
+  update(dt);
+  render(now, dt);
+  requestAnimationFrame(frame);
+}
+
+// ---------- Démarrage / plein écran ----------
+let started = false;
+const fsBtn = $('#fullscreen-btn');
+
+async function enterFullscreen() {
+  try {
+    if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    // Chrome/Edge : capture Échap & co. (il faut alors maintenir Échap pour sortir)
+    if (navigator.keyboard?.lock) await navigator.keyboard.lock();
+  } catch (_) { /* pas grave */ }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  fsBtn.hidden = !started || !!document.fullscreenElement;
+});
+fsBtn.addEventListener('click', enterFullscreen);
+
+let wakeLock = null;
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (started && document.visibilityState === 'visible') keepAwake();
+});
+
+// Évite de fermer l'onglet par accident (Cmd+W)
+window.addEventListener('beforeunload', (e) => {
+  if (started) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// Formulaire de démarrage
+$('#opt-sound').checked = settings.sound;
+$('#opt-mic').checked = settings.mic;
+$('#opt-voice').checked = settings.voice;
+$('#opt-sensitivity').value = settings.sensitivity;
+
+$('#go').addEventListener('click', async () => {
+  settings.sound = $('#opt-sound').checked;
+  settings.mic = $('#opt-mic').checked;
+  settings.voice = $('#opt-voice').checked;
+  settings.sensitivity = parseFloat($('#opt-sensitivity').value) || 1;
+  saveSettings();
+
+  initAudio();
+  if (actx.state === 'suspended') await actx.resume();
+
+  await enterFullscreen();
+
+  if (settings.mic && !mic.analyser) {
+    try {
+      await initMic();
+    } catch (err) {
+      const box = $('#mic-error');
+      box.hidden = false;
+      box.textContent = 'Micro indisponible : ' + (err.message || err.name) +
+        ' (astuce : ouvrir via http://localhost, voir README).';
+      settings.mic = false;
+    }
+  }
+
+  keepAwake();
+  started = true;
+  document.body.classList.add('playing');
+  $('#start').hidden = true;
+  $('#go').blur();
+
+  // petit accueil
+  for (let i = 0; i < 6; i++) setTimeout(() => spawnShape(), i * 120);
+  playNote(NOTES[0]); setTimeout(() => playNote(NOTES[2]), 120); setTimeout(() => playNote(NOTES[4]), 240);
+});
+
+requestAnimationFrame(frame);

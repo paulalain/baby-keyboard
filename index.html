@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Bébé Clavier</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="start" class="overlay">
+    <div class="card">
+      <h1>🎈 Bébé Clavier 🐻</h1>
+      <p>Chaque touche fait apparaître des formes, des bulles et des animaux.<br />
+         L'écran réagit aussi aux sons : parlez, chantez, tapez dans les mains !</p>
+
+      <div class="options">
+        <label><input type="checkbox" id="opt-sound" checked /> 🎵 Musique</label>
+        <label><input type="checkbox" id="opt-mic" checked /> 🎤 Réagir au micro</label>
+        <label><input type="checkbox" id="opt-voice" checked /> 🗣️ Dire le nom des animaux</label>
+        <label class="slider">Sensibilité du micro
+          <input type="range" id="opt-sensitivity" min="0.3" max="3" step="0.1" value="1" />
+        </label>
+      </div>
+
+      <button id="go">C'est parti !</button>
+      <p class="hint">Pour quitter le plein écran : <b>maintenir Échap</b> quelques secondes.</p>
+      <p id="mic-error" class="error" hidden></p>
+    </div>
+  </div>
+
+  <button id="fullscreen-btn" title="Plein écran" hidden>⛶</button>
+
+  <script src="app.js"></script>
+</body>
+</html>

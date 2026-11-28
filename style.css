@@ -1,0 +1,95 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1030;
+  font-family: "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+body.playing { cursor: none; }
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 20%, #3a2a8a, #0b1030 70%);
+  padding: 16px;
+  z-index: 10;
+}
+
+.card {
+  max-width: 520px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 28px;
+  padding: 32px 28px;
+  color: #fff;
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+
+h1 { margin: 0 0 12px; font-size: 2.2rem; }
+.card p { line-height: 1.5; opacity: 0.9; }
+
+.options {
+  display: grid;
+  gap: 10px;
+  margin: 22px 0;
+  text-align: left;
+  font-size: 1.05rem;
+}
+.options label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.options input[type="checkbox"] { width: 20px; height: 20px; accent-color: #ff6fb5; }
+.options .slider { flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px; }
+.options input[type="range"] { accent-color: #ffd23f; }
+
+#go {
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 800;
+  padding: 16px 40px;
+  border: 0;
+  border-radius: 999px;
+  color: #2b1055;
+  background: linear-gradient(135deg, #ffd23f, #ff6fb5);
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(255, 111, 181, 0.4);
+  transition: transform 0.15s;
+}
+#go:hover { transform: scale(1.05); }
+
+.hint { font-size: 0.9rem; opacity: 0.6 !important; margin-top: 18px; }
+.error { color: #ffb3b3; font-size: 0.9rem; }
+
+#fullscreen-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 0;
+  font-size: 22px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+  opacity: 0.5;
+}
+#fullscreen-btn:hover { opacity: 1; }
+body.playing #fullscreen-btn { cursor: pointer; }

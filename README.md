@@ -1,6 +1,6 @@
 # 🎈 baby-keyboard (Bébé Clavier)
 
-A web app for toddlers: every key press makes an animal or a cloud of bubbles appear,
+A web app for toddlers: every key press makes an animal, a fruit, a vegetable or a cloud of bubbles appear,
 with a piano-like note.
 The screen also reacts to sounds picked up by the microphone.
 
@@ -21,28 +21,29 @@ Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options
 
 | Action | Reaction |
 | --- | --- |
-| Any key | Always the same thing for a given key: an animal (named out loud) or a cloud of bubbles of one color (not named), plus the key's note |
-| Saying an animal (« chien », « meuh », « les chevaux »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
+| Any key | Always the same thing for a given key: an animal, fruit or vegetable (named out loud) or a cloud of bubbles of one color (not named), plus the key's note |
+| Saying an animal, fruit or vegetable (« chien », « meuh », « pomme de terre »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
 | Space / Enter | Shower of bubbles |
 | Touch / click | Random item where you touched (also named), confetti trail when dragging |
 | Voice, singing | Colored halo (color = pitch) + rising bubbles |
 | Clap, shout | Confetti explosion + big bubble |
+| Mashing the keyboard | Limited: about 2–3 new items and 3 notes per second, and a name is never cut off or queued (extra ones are skipped) |
 
 ## Voice
 
-Animal names are pre-recorded MP3s in `audio/`, made with a natural female neural voice
-(Microsoft *Vivienne*, via [edge-tts](https://github.com/rany2/edge-tts)), so they don't sound robotic.
+Names are pre-recorded MP3s in `audio/`, made with a natural female neural voice
+(Microsoft *Denise*, a native French voice, via [edge-tts](https://github.com/rany2/edge-tts)), so they don't sound robotic.
 The browser's speech synthesis is only used as a fallback if a file is missing.
 
-After adding an animal to `ANIMALS` in `app.js`, generate its recording:
+After adding an entry to `ANIMALS` or `FOODS` in `app.js`, generate its recording:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install edge-tts
 .venv/bin/python scripts/generate_voices.py            # only missing files
-.venv/bin/python scripts/generate_voices.py --force --voice fr-FR-DeniseNeural   # change the voice
+.venv/bin/python scripts/generate_voices.py --force --voice fr-FR-EloiseNeural   # change the voice
 ```
 
-Other female French voices: `fr-FR-DeniseNeural`, `fr-FR-EloiseNeural`, `fr-BE-CharlineNeural`, `fr-CA-SylvieNeural`.
+Other female French voices: `fr-FR-EloiseNeural`, `fr-BE-CharlineNeural`, `fr-CA-SylvieNeural`.
 
 A small 👂 indicator in the bottom-left corner shows whether the app is listening, what it heard,
 and any speech recognition error.
@@ -60,7 +61,7 @@ and any speech recognition error.
 - `index.html` — start screen and canvas
 - `style.css` — styles
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
-- `audio/` — recorded animal names
+- `audio/` — recorded names
 - `scripts/generate_voices.py` — regenerates the recordings
 
 ## Deploy to Vercel

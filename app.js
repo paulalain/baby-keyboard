@@ -134,7 +134,8 @@ const canPlayNote = makeLimiter(4, 3); // piano notes
 const canPop = makeLimiter(2, 1.5);   // bubble pop sounds
 
 // ---------- Settings ----------
-const settings = { sound: true, mic: true, voice: true, listen: true, sensitivity: 1 };
+const settings = { mode: 'normal', sound: true, mic: true, voice: true, listen: true, sensitivity: 1 };
+const isMusicMode = () => settings.mode === 'music';
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('baby-keyboard') || '{}'));
 } catch (_) { /* storage unavailable */ }
@@ -254,6 +255,11 @@ function drawParticle(p, scale, alpha) {
       ctx.beginPath();
       ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.18, r * 0.1, -0.7, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+      if (p.emoji) { // music mode: the instrument inside the bubble
+        ctx.font = `${r * 1.0}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(p.emoji, 0, r * 0.06);
+      }
       break;
     }
     case 'animal':
@@ -287,7 +293,11 @@ function initAudio() {
   actx = new (window.AudioContext || window.webkitAudioContext)();
   master = actx.createGain();
   master.gain.value = 0.6;
-  master.connect(actx.destination);
+  // compressor: many notes at once never clip or get painfully loud
+  const comp = actx.createDynamicsCompressor();
+  comp.threshold.value = -18;
+  comp.ratio.value = 6;
+  master.connect(comp).connect(actx.destination);
 }
 
 function markSelfSound(ms) {
@@ -738,6 +748,7 @@ window.addEventListener('keydown', (e) => {
   if (!started) return;
   e.preventDefault();
   e.stopPropagation();
+  if (isMusicMode()) { Music.onKey(e); return; }
   const now = performance.now();
   if (now - lastKeyTime < KEY_THROTTLE_MS) return;
   if (e.repeat && now - lastKeyTime < 200) return; // key held down: slow down
@@ -752,6 +763,7 @@ window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { 
 let lastTrail = 0, lastTrailShape = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
+  if (isMusicMode()) { Music.onPointer(e); return; }
   ensureListening();
   if (!canSpawn()) return;
   spawnItem(pick(CATALOG), { x: e.clientX, y: e.clientY });
@@ -766,6 +778,7 @@ canvas.addEventListener('pointermove', (e) => {
   }
   if (now - lastTrailShape > 300) {
     lastTrailShape = now;
+    if (isMusicMode()) { Music.onPointer(e); return; }
     spawnShape({ x: e.clientX, y: e.clientY, type: 'bubble', size: rand(20, 40) });
     playNote(pick(NOTES), 'sine', 0.5, 0.12);
   }
@@ -890,6 +903,15 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 // Start form
+// Mode choice (normal / music): the normal-only options are hidden in music mode
+function showMode(mode) {
+  settings.mode = mode;
+  document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  document.querySelectorAll('.normal-only').forEach((el) => { el.hidden = mode === 'music'; });
+}
+document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => showMode(b.dataset.mode)));
+showMode(settings.mode === 'music' ? 'music' : 'normal');
+
 $('#opt-sound').checked = settings.sound;
 $('#opt-mic').checked = settings.mic;
 $('#opt-voice').checked = settings.voice;
@@ -918,7 +940,7 @@ $('#go').addEventListener('click', async () => {
 
   try {
     initAudio();
-    loadVoiceClips();
+    if (!isMusicMode()) loadVoiceClips();
     if (actx.state === 'suspended') actx.resume();
   } catch (err) {
     console.warn('Audio unavailable', err);
@@ -933,6 +955,8 @@ $('#go').addEventListener('click', async () => {
       settings.mic = false;
     });
   }
+
+  if (isMusicMode()) { Music.welcome(); return; }
 
   if (settings.listen) startListening();
   else if (!SpeechRec && $('#opt-listen').checked === false) {

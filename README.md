@@ -17,7 +17,19 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options and click **C'est parti !**.
 
-## What happens
+## Modes
+
+The start screen offers two modes:
+
+- **Normal** — animals, fruits, vegetables and bubbles, named out loud, reacting to the microphone and to spoken names (details below).
+- **Musique** — every key plays a note on a different instrument (piano, guitare, violon, trompette,
+  saxophone, flûte, accordéon, banjo, clochettes, xylophone, tambour). Notes rise from left to right and
+  from the bottom row to the top row (C major pentatonic, so it always sounds nice), and a bubble showing
+  the instrument pops up where the key sits on the keyboard. Space = bass drum, Enter = cymbal.
+  On a touch screen: horizontal position = pitch, vertical position = instrument.
+  Instruments are synthesized with the Web Audio API (no samples).
+
+## What happens (Normal mode)
 
 | Action | Reaction |
 | --- | --- |
@@ -60,6 +72,7 @@ and any speech recognition error.
 
 - `index.html` — start screen and canvas
 - `style.css` — styles
+- `music.js` — Music mode (synthesized instruments, keyboard layout)
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names
 - `scripts/generate_voices.py` — regenerates the recordings

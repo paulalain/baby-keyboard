@@ -21,13 +21,15 @@ Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options
 
 | Action | Reaction |
 | --- | --- |
-| Any key | Random shape + note (same key = same note, pentatonic scale) |
-| Animal | The animal's name is spoken in French |
+| Any key | Always the same item for a given key (colored shape, animal or emoji) + its note, and its name is spoken in French by a female voice (« cœur rouge », « lion », « fusée ») |
 | Saying an animal (« chien », « meuh », « les chevaux »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
 | Space / Enter | Shower of bubbles |
-| Touch / click | Shape where you touched, confetti trail when dragging |
+| Touch / click | Random item where you touched (also named), confetti trail when dragging |
 | Voice, singing | Colored halo (color = pitch) + rising bubbles |
 | Clap, shout | Confetti explosion + star |
+
+The voice is a female French voice picked by name (Audrey, Google français, Denise, Flo…); on macOS,
+installing *Audrey (Enhanced)* in System Settings › Accessibility › Spoken Content gives the nicest result.
 
 A small 👂 indicator in the bottom-left corner shows whether the app is listening, what it heard,
 and any speech recognition error.

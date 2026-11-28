@@ -73,6 +73,47 @@ const SHAPE_WEIGHTS = [
   ['star', 2], ['heart', 1.5], ['animal', 3],
 ];
 
+// Other emojis (rendered like animals, but not recognized by voice)
+const OBJECTS = [
+  ['🍎', 'pomme'], ['🍌', 'banane'], ['🍓', 'fraise'], ['🍒', 'cerises'], ['🍉', 'pastèque'],
+  ['🥕', 'carotte'], ['🍪', 'biscuit'], ['🍦', 'glace'], ['🎂', 'gâteau'], ['🚗', 'voiture'],
+  ['🚒', 'camion de pompiers'], ['🚜', 'tracteur'], ['🚂', 'train'], ['✈️', 'avion'], ['🚁', 'hélicoptère'],
+  ['🚀', 'fusée'], ['⛵', 'bateau'], ['🚲', 'vélo'], ['⚽', 'ballon'], ['☀️', 'soleil'],
+  ['🌙', 'lune'], ['🌈', 'arc-en-ciel'], ['🌸', 'fleur'], ['🌳', 'arbre'], ['🏠', 'maison'],
+  ['🥁', 'tambour'], ['🎵', 'musique'], ['👶', 'bébé'],
+];
+
+// Named colors, with masculine / feminine forms for grammatical agreement
+const COLORS = [
+  { hue: 0, m: 'rouge', f: 'rouge' },
+  { hue: 28, m: 'orange', f: 'orange' },
+  { hue: 52, m: 'jaune', f: 'jaune' },
+  { hue: 125, m: 'vert', f: 'verte' },
+  { hue: 215, m: 'bleu', f: 'bleue' },
+  { hue: 275, m: 'violet', f: 'violette' },
+  { hue: 330, m: 'rose', f: 'rose' },
+];
+
+const SHAPES = [
+  { type: 'circle', name: 'rond', fem: false },
+  { type: 'square', name: 'carré', fem: false },
+  { type: 'triangle', name: 'triangle', fem: false },
+  { type: 'star', name: 'étoile', fem: true },
+  { type: 'heart', name: 'cœur', fem: false },
+  { type: 'bubble', name: 'bulle', fem: true },
+];
+
+// Everything a key can produce. Each key is bound to exactly one item (see itemForKey).
+const CATALOG = [
+  ...SHAPES.flatMap((s) => COLORS.map((c) => ({
+    type: s.type,
+    hue: c.hue,
+    name: `${s.name} ${s.fem ? c.f : c.m}`,
+  }))),
+  ...ANIMALS.map(([emoji, name]) => ({ type: 'animal', emoji, name })),
+  ...OBJECTS.map(([emoji, name]) => ({ type: 'animal', emoji, name })),
+];
+
 // Pentatonic scale (C major): always sounds nice, whatever the baby types
 const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
@@ -137,7 +178,7 @@ function spawnShape(opts = {}) {
     hue,
     age: 0,
     life: rand(4, 7),
-    face: (type === 'circle' || type === 'square' || type === 'star' || type === 'heart') && Math.random() < 0.45,
+    face: opts.face ?? ((type === 'circle' || type === 'square' || type === 'star' || type === 'heart') && Math.random() < 0.45),
     phase: rand(0, Math.PI * 2),
     silent: !!opts.silent,
   };
@@ -356,29 +397,61 @@ function playPop() {
   markSelfSound(200);
 }
 
+// The Web Speech API doesn't expose a voice's gender, so we rank voices by name.
+// Female French voices, best first (macOS, Chrome, Windows/Edge).
+const FEMALE_VOICES = [
+  'audrey', 'marie', 'aurelie', 'google francais', 'denise', 'julie', 'hortense', 'eloise',
+  'vivienne', 'brigitte', 'celine', 'virginie', 'amelie', 'flo', 'shelley', 'sandy', 'grandma',
+];
+const MALE_VOICES = [
+  'thomas', 'jacques', 'eddy', 'reed', 'rocko', 'grandpa', 'paul', 'henri', 'claude',
+  'nicolas', 'daniel', 'remy', 'antoine', 'guillaume', 'gerard',
+];
+
 let frVoice = null;
+let frVoiceIsFemale = false;
+
+function scoreVoice(v) {
+  const lang = (v.lang || '').toLowerCase().replace('_', '-');
+  if (!lang.startsWith('fr')) return -Infinity;
+  const name = normalizeWord(v.name);
+  let score = 0;
+  const fi = FEMALE_VOICES.findIndex((f) => name.includes(f));
+  if (fi >= 0) score += 100 - fi;
+  else if (MALE_VOICES.some((m) => name.includes(m))) score -= 100;
+  if (lang === 'fr-fr') score += 20;
+  if (/enhanced|premium|natural|neural|amélior/i.test(v.name)) score += 30;
+  return score;
+}
+
 function pickVoice() {
   if (!('speechSynthesis' in window)) return;
-  const voices = speechSynthesis.getVoices();
-  frVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('fr')) || null;
+  const ranked = speechSynthesis.getVoices()
+    .map((v) => ({ v, s: scoreVoice(v) }))
+    .filter((x) => x.s > -Infinity)
+    .sort((a, b) => b.s - a.s);
+  frVoice = ranked[0]?.v || null;
+  frVoiceIsFemale = !!ranked[0] && ranked[0].s > 0;
 }
 if ('speechSynthesis' in window) {
   pickVoice();
   speechSynthesis.onvoiceschanged = pickVoice;
 }
 
-let lastSpoken = { word: '', t: 0 }; // so the app doesn't "hear" itself
+let lastSpoken = { animals: [], t: 0 }; // so the app doesn't "hear" itself
 
 function speak(text) {
   if (!settings.voice || !('speechSynthesis' in window)) return;
-  if (speechSynthesis.speaking) return; // avoid an endless queue
-  lastSpoken = { word: normalizeWord(text), t: performance.now() };
+  // the newest item always wins: interrupt whatever was being said
+  if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  lastSpoken = { animals: findAnimals(text).map((a) => a[1]), t: performance.now() };
   const u = new SpeechSynthesisUtterance(text);
   u.onend = () => { lastSpoken.t = performance.now(); };
   u.lang = 'fr-FR';
   if (frVoice) u.voice = frVoice;
   u.rate = 0.9;
-  u.pitch = 1.3;
+  // no female voice available: raise the pitch so it sounds softer
+  u.pitch = frVoiceIsFemale ? 1.15 : 1.6;
   u.volume = 0.9;
   speechSynthesis.speak(u);
   markSelfSound(1200);
@@ -567,7 +640,7 @@ function startListening() {
       for (let k = already; k < found.length; k++) {
         const a = found[k];
         // only ignore the echo of the name the app itself just said
-        const echo = normalizeWord(a[1]) === lastSpoken.word && now - lastSpoken.t < 2500;
+        const echo = lastSpoken.animals.includes(a[1]) && now - lastSpoken.t < 2500;
         if (!echo) showAnimalFromVoice(a);
       }
       listener.fired.set(i, Math.max(already, found.length));
@@ -616,18 +689,39 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Key press reactions ----------
+// FNV-1a hash: spreads key codes evenly over the catalog
 function hashKey(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-  return Math.abs(h);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+// Uses the physical key (e.code), so Shift / Caps Lock / keyboard layout don't change the result
+function itemForKey(e) {
+  return CATALOG[hashKey(e.code || e.key || '') % CATALOG.length];
+}
+
+// Spawns a catalog item (same look every time) and says its name
+function spawnItem(item, opts = {}) {
+  const p = spawnShape({
+    ...opts,
+    type: item.type,
+    hue: item.type === 'animal' ? undefined : item.hue,
+    animal: item.type === 'animal' ? [item.emoji, item.name] : undefined,
+    face: item.type !== 'bubble' && item.type !== 'triangle',
+  });
+  speak(item.name);
+  return p;
 }
 
 function onKeyInput(e) {
   const key = e.key || '';
-  const note = NOTES[hashKey(e.code || key) % NOTES.length];
+  const note = NOTES[hashKey((e.code || key) + '♪') % NOTES.length];
 
-  const p = spawnShape();
-  if (p.type === 'animal') speak(p.name);
+  const p = spawnItem(itemForKey(e));
 
   // Space / Enter: an extra shower of bubbles
   if (key === ' ' || key === 'Enter') {
@@ -659,8 +753,7 @@ let lastTrail = 0, lastTrailShape = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
   ensureListening();
-  const p = spawnShape({ x: e.clientX, y: e.clientY });
-  if (p.type === 'animal') speak(p.name);
+  spawnItem(pick(CATALOG), { x: e.clientX, y: e.clientY });
   playNote(pick(NOTES), 'triangle');
 });
 canvas.addEventListener('pointermove', (e) => {

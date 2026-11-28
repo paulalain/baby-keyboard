@@ -1,4 +1,4 @@
-# 🎈 baby-keyboard (Bébé Clavier)
+# 🎈 Baby Keyboard
 
 A web app for toddlers: every key press makes an animal, a fruit, a vegetable or a cloud of bubbles appear,
 with a piano-like note.

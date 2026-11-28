@@ -523,24 +523,51 @@ function showAnimalFromVoice(animal) {
   [0, 2, 4, 7].forEach((n, i) => setTimeout(() => playNote(NOTES[n], 'triangle', 0.6, 0.18), i * 90));
 }
 
+// Petit indicateur discret en bas à gauche : état de l'écoute + ce qui est entendu
+const ear = $('#ear');
+let earTimer = 0;
+function setEar(state, text = '') {
+  if (!ear) return;
+  ear.hidden = false;
+  ear.dataset.state = state; // listening | heard | error
+  ear.querySelector('.ear-text').textContent = text;
+  clearTimeout(earTimer);
+  if (state === 'heard') earTimer = setTimeout(() => setEar('listening'), 2500);
+}
+
+const SPEECH_ERRORS = {
+  'not-allowed': 'micro refusé — autoriser le micro pour ce site',
+  'service-not-allowed': 'reconnaissance vocale bloquée par le navigateur',
+  'network': 'service de reconnaissance injoignable (navigateur non compatible ? essayer Chrome)',
+  'audio-capture': 'aucun micro détecté',
+  'language-not-supported': 'français non disponible',
+};
+
+listener.errors = 0;      // erreurs consécutives, pour espacer les relances
+listener.needsGesture = false;
+
 function startListening() {
-  if (!SpeechRec || listener.running) return;
+  if (!SpeechRec || listener.running || !settings.listen) return;
   const rec = new SpeechRec();
   rec.lang = 'fr-FR';
   rec.continuous = true;
   rec.interimResults = true; // réaction rapide, dès le mot reconnu
   rec.maxAlternatives = 1;
 
+  rec.onstart = () => setEar('listening');
+
   rec.onresult = (e) => {
+    listener.errors = 0;
     const now = performance.now();
     for (let i = e.resultIndex; i < e.results.length; i++) {
-      const found = findAnimals(e.results[i][0].transcript);
+      const transcript = e.results[i][0].transcript;
+      setEar('heard', transcript.trim());
+      const found = findAnimals(transcript);
       const already = listener.fired.get(i) || 0;
       for (let k = already; k < found.length; k++) {
         const a = found[k];
-        // ignorer l'app qui prononce elle-même le nom d'un animal
-        const echo = window.speechSynthesis?.speaking ||
-          (normalizeWord(a[1]) === lastSpoken.word && now - lastSpoken.t < 3000);
+        // ignorer uniquement l'écho du nom que l'app vient elle-même de prononcer
+        const echo = normalizeWord(a[1]) === lastSpoken.word && now - lastSpoken.t < 2500;
         if (!echo) showAnimalFromVoice(a);
       }
       listener.fired.set(i, Math.max(already, found.length));
@@ -548,19 +575,22 @@ function startListening() {
   };
 
   rec.onerror = (e) => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-      console.warn('Reconnaissance vocale refusée', e.error);
-      settings.listen = false;
-    }
+    if (e.error === 'no-speech' || e.error === 'aborted') return; // normal
+    listener.errors++;
+    console.warn('Reconnaissance vocale :', e.error, e.message);
+    setEar('error', SPEECH_ERRORS[e.error] || e.error);
+    // Safari refuse une relance sans geste : on réessaiera à la prochaine touche
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') listener.needsGesture = true;
   };
 
-  // Chrome coupe la reconnaissance régulièrement : on relance
+  // Le navigateur coupe la reconnaissance régulièrement : on relance
   rec.onend = () => {
     listener.running = false;
     listener.fired.clear();
-    if (started && settings.listen && document.visibilityState === 'visible') {
-      setTimeout(startListening, 300);
-    }
+    if (!started || !settings.listen || listener.needsGesture) return;
+    if (document.visibilityState !== 'visible') return;
+    const delay = Math.min(300 * 2 ** listener.errors, 15000);
+    setTimeout(startListening, delay);
   };
 
   try {
@@ -570,7 +600,15 @@ function startListening() {
     listener.fired.clear();
   } catch (err) {
     console.warn('Impossible de démarrer la reconnaissance vocale', err);
+    setEar('error', 'impossible de démarrer l’écoute');
   }
+}
+
+// Appelé à chaque touche / toucher : relance l'écoute si elle attendait un geste (Safari)
+function ensureListening() {
+  if (!started || !settings.listen || listener.running) return;
+  listener.needsGesture = false;
+  startListening();
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -611,6 +649,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat && now - lastKeyTime < 200) return; // touche maintenue : on ralentit
   lastKeyTime = now;
   onKeyInput(e);
+  ensureListening();
 }, { capture: true });
 
 window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { capture: true });
@@ -619,6 +658,7 @@ window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { 
 let lastTrail = 0, lastTrailShape = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
+  ensureListening();
   const p = spawnShape({ x: e.clientX, y: e.clientY });
   if (p.type === 'animal') speak(p.name);
   playNote(pick(NOTES), 'triangle');
@@ -800,6 +840,10 @@ $('#go').addEventListener('click', async () => {
   }
 
   if (settings.listen) startListening();
+  else if (!SpeechRec && $('#opt-listen').checked === false) {
+    setEar('error', 'reconnaissance vocale non disponible dans ce navigateur — utiliser Chrome, Edge ou Safari');
+    setTimeout(() => { ear.hidden = true; }, 10000);
+  }
 
   // petit accueil
   for (let i = 0; i < 6; i++) setTimeout(() => spawnShape(), i * 120);

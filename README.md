@@ -22,12 +22,18 @@ Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options
 The start screen offers two modes:
 
 - **Normal** — animals, fruits, vegetables and bubbles, named out loud, reacting to the microphone and to spoken names (details below).
-- **Musique** — every key plays a note on a different instrument (piano, guitare, violon, trompette,
-  saxophone, flûte, accordéon, banjo, clochettes, xylophone, tambour). Notes rise from left to right and
-  from the bottom row to the top row (C major pentatonic, so it always sounds nice), and a bubble showing
-  the instrument pops up where the key sits on the keyboard. Space = bass drum, Enter = cymbal.
-  On a touch screen: horizontal position = pitch, vertical position = instrument.
-  Instruments are synthesized with the Web Audio API (no samples).
+- **Musique** — one keyboard row per instrument; every key always plays the same sound, and a bubble
+  showing the instrument appears where the key sits on the keyboard:
+
+  | Row | Instrument |
+  | --- | --- |
+  | `` ` 1 2 3 4 5 6 7 8 9 0 - = `` | Other sounds: boing, violin, trumpet, saxophone, flute, harp, xylophone, cello, whistle, maracas, triangle, bells, woodblock |
+  | `Q W E R T Y U I O P [ ]` | Piano — C major scale from C4, a different note on every key |
+  | `A S D F G H J K L ; ' \` | Guitar — C major scale from C3, a different note on every key |
+  | `Z X C V B N M , . /` | Drums — kick, snare, hi-hat, open hi-hat, 3 toms, clap, crash, cowbell |
+  | Space | Kick + crash |
+
+  On a touch screen the screen is split into the same 4 bands. Other keys play one of the "other sounds".
 
 ## What happens (Normal mode)
 
@@ -72,7 +78,8 @@ and any speech recognition error.
 
 - `index.html` — start screen and canvas
 - `style.css` — styles
-- `music.js` — Music mode (synthesized instruments, keyboard layout)
+- `music.js` — Music mode (keyboard rows, sampled instruments, synthesized drums and effects)
+- `audio/piano`, `audio/guitar`, `audio/other` — instrument samples
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names
 - `scripts/generate_voices.py` — regenerates the recordings
@@ -90,3 +97,11 @@ Vercel serves over HTTPS, so the microphone works.
 
 > Speech recognition uses the browser's Web Speech API: in Chrome, audio is sent to
 > Google's servers to be transcribed. Uncheck the option to disable it.
+
+## Credits
+
+Instrument samples, licensed [CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/):
+
+- Piano: [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm (via Tone.js)
+- Guitar, violin, trumpet, saxophone, flute, harp, xylophone, cello:
+  [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholas Brosowsky

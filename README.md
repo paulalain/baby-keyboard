@@ -1,7 +1,7 @@
 # 🎈 baby-keyboard (Bébé Clavier)
 
 Application web pour les tout-petits : chaque touche fait apparaître des formes aléatoires
-(bulles, ronds, carrés, triangles, étoiles, cœurs, animaux, lettres) accompagnées d'une note de musique.
+(bulles, ronds, carrés, triangles, étoiles, cœurs, animaux) accompagnées d'une note de musique.
 L'écran réagit aussi aux sons captés par le micro.
 
 ## Lancer
@@ -20,7 +20,6 @@ Puis ouvrir <http://localhost:8000> (Chrome ou Edge recommandés), cocher les op
 | Action | Réaction |
 | --- | --- |
 | Touche quelconque | Forme aléatoire + note (même touche = même note, gamme pentatonique) |
-| Lettre / chiffre | Parfois la lettre s'affiche en grand et est prononcée |
 | Animal | Le nom de l'animal est dit en français |
 | Dire un animal (« chien », « meuh », « les chevaux »…) | L'animal apparaît en grand avec son nom (Chrome, Edge, Safari) |
 | Espace / Entrée | Pluie de bulles |

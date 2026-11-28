@@ -154,11 +154,6 @@ function spawnShape(opts = {}) {
     p.vr = rand(-0.2, 0.2);
     p.size *= 1.25;
   }
-  if (type === 'letter') {
-    p.text = opts.text;
-    p.vr = rand(-0.15, 0.15);
-    p.size *= 1.4;
-  }
 
   addParticle(p);
   burst(p.x, p.y, hue, 10);
@@ -294,16 +289,6 @@ function drawParticle(p, scale, alpha) {
         ctx.fillStyle = color(p.hue, 50);
         ctx.fillText(p.label, 0, r * 1.35);
       }
-      break;
-    case 'letter':
-      ctx.font = `900 ${r * 2}px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = r * 0.16;
-      ctx.strokeStyle = '#fff';
-      ctx.strokeText(p.text, 0, r * 0.08);
-      ctx.fillStyle = color(p.hue, 55);
-      ctx.fillText(p.text, 0, r * 0.08);
       break;
     case 'confetti':
       ctx.fillStyle = color(p.hue, 65);
@@ -601,17 +586,10 @@ function hashKey(str) {
 
 function onKeyInput(e) {
   const key = e.key || '';
-  const isChar = key.length === 1 && /[\p{L}\p{N}]/u.test(key);
   const note = NOTES[hashKey(e.code || key) % NOTES.length];
 
-  let p;
-  if (isChar && Math.random() < 0.35) {
-    p = spawnShape({ type: 'letter', text: key.toUpperCase() });
-    speak(key.toUpperCase());
-  } else {
-    p = spawnShape();
-    if (p.type === 'animal') speak(p.name);
-  }
+  const p = spawnShape();
+  if (p.type === 'animal') speak(p.name);
 
   // Espace / Entrée : petite pluie de bulles en plus
   if (key === ' ' || key === 'Enter') {

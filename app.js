@@ -1,10 +1,10 @@
 'use strict';
 
 /* =========================================================
-   Bébé Clavier — formes aléatoires au clavier + réaction au son
+   Baby Keyboard — random shapes on key press + reaction to sound
    ========================================================= */
 
-// ---------- Utilitaires ----------
+// ---------- Utilities ----------
 const $ = (s) => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -20,8 +20,8 @@ function weightedPick(table) {
   return table[0][0];
 }
 
-// ---------- Données ----------
-// [emoji, nom, autres mots reconnus à la voix (synonymes, cris…)]
+// ---------- Data ----------
+// [emoji, name, other words recognized by voice (synonyms, animal sounds…)]
 const ANIMALS = [
   ['🐶', 'chien', ['toutou', 'chiot', 'ouaf', 'wouf']],
   ['🐱', 'chat', ['minou', 'chaton', 'miaou']],
@@ -73,17 +73,17 @@ const SHAPE_WEIGHTS = [
   ['star', 2], ['heart', 1.5], ['animal', 3],
 ];
 
-// Gamme pentatonique (Do majeur) : toujours harmonieux, quoi que bébé tape
+// Pentatonic scale (C major): always sounds nice, whatever the baby types
 const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 const MAX_PARTICLES = 220;
 const KEY_THROTTLE_MS = 70;
 
-// ---------- Réglages ----------
+// ---------- Settings ----------
 const settings = { sound: true, mic: true, voice: true, listen: true, sensitivity: 1 };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('baby-keyboard') || '{}'));
-} catch (_) { /* stockage indisponible */ }
+} catch (_) { /* storage unavailable */ }
 
 function saveSettings() {
   try { localStorage.setItem('baby-keyboard', JSON.stringify(settings)); } catch (_) {}
@@ -105,13 +105,13 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// ---------- Particules ----------
+// ---------- Particles ----------
 const particles = [];
 
 function addParticle(p) {
   particles.push(p);
   if (particles.length > MAX_PARTICLES) {
-    // on retire d'abord les plus anciennes formes (en fondu rapide)
+    // remove the oldest shapes first (quick fade-out)
     const old = particles.find((q) => !q.dying && q.type !== 'confetti');
     if (old) { old.dying = true; old.life = Math.min(old.life, old.age + 0.3); }
     else particles.shift();
@@ -177,7 +177,7 @@ function burst(x, y, hue, n = 12, power = 1) {
   }
 }
 
-// ---------- Dessin des formes ----------
+// ---------- Shape drawing ----------
 const color = (h, l = 60, a = 1) => `hsla(${h}, 90%, ${l}%, ${a})`;
 
 function starPath(r) {
@@ -216,7 +216,7 @@ function drawFace(r) {
   ctx.lineWidth = r * 0.08;
   ctx.lineCap = 'round';
   ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  // joues
+  // cheeks
   ctx.fillStyle = 'rgba(255, 120, 160, 0.45)';
   ctx.beginPath(); ctx.arc(-r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
@@ -300,7 +300,7 @@ function drawParticle(p, scale, alpha) {
 
 // ---------- Audio ----------
 let actx = null, master = null;
-let selfSoundUntil = 0; // pour ignorer nos propres sons captés par le micro
+let selfSoundUntil = 0; // to ignore our own sounds picked up by the mic
 
 function initAudio() {
   if (actx) return;
@@ -327,7 +327,7 @@ function playNote(freq, type = 'sine', dur = 0.9, vol = 0.22) {
   o.connect(g).connect(master);
   o.start(t);
   o.stop(t + dur + 0.05);
-  // petite harmonique pour un son de « carillon »
+  // small harmonic for a "chime" sound
   const o2 = actx.createOscillator();
   const g2 = actx.createGain();
   o2.frequency.value = freq * 2;
@@ -367,11 +367,11 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = pickVoice;
 }
 
-let lastSpoken = { word: '', t: 0 }; // pour ne pas « s'entendre » soi-même
+let lastSpoken = { word: '', t: 0 }; // so the app doesn't "hear" itself
 
 function speak(text) {
   if (!settings.voice || !('speechSynthesis' in window)) return;
-  if (speechSynthesis.speaking) return; // pas de file d'attente interminable
+  if (speechSynthesis.speaking) return; // avoid an endless queue
   lastSpoken = { word: normalizeWord(text), t: performance.now() };
   const u = new SpeechSynthesisUtterance(text);
   u.onend = () => { lastSpoken.t = performance.now(); };
@@ -384,15 +384,15 @@ function speak(text) {
   markSelfSound(1200);
 }
 
-// ---------- Micro ----------
+// ---------- Microphone ----------
 const mic = {
   analyser: null,
   timeBuf: null,
   freqBuf: null,
-  floor: 0.01,  // bruit de fond estimé (adaptatif)
-  level: 0,     // niveau lissé 0..1
+  floor: 0.01,  // estimated background noise (adaptive)
+  level: 0,     // smoothed level 0..1
   prevRaw: 0,
-  hue: 200,     // teinte suivant la hauteur du son
+  hue: 200,     // hue following the sound's pitch
   lastSpawn: 0,
   lastClap: 0,
 };
@@ -419,13 +419,13 @@ function updateMic(now) {
   for (let i = 0; i < mic.timeBuf.length; i++) sum += mic.timeBuf[i] * mic.timeBuf[i];
   const rms = Math.sqrt(sum / mic.timeBuf.length);
 
-  // bruit de fond : descend vite, remonte très lentement
+  // noise floor: drops fast, rises very slowly
   mic.floor = rms < mic.floor ? rms : mic.floor + (rms - mic.floor) * 0.0015;
 
   const raw = clamp(((rms - mic.floor * 1.5) / 0.12) * settings.sensitivity, 0, 1);
   mic.level = Math.max(raw, mic.level * 0.92);
 
-  // hauteur dominante -> couleur
+  // dominant pitch -> color
   if (raw > 0.05) {
     mic.analyser.getByteFrequencyData(mic.freqBuf);
     let maxV = 0, maxI = 0;
@@ -441,7 +441,7 @@ function updateMic(now) {
 
   const ignoring = now < selfSoundUntil;
 
-  // son soutenu (voix, chant) -> bulles qui montent
+  // sustained sound (voice, singing) -> rising bubbles
   if (!ignoring && raw > 0.2 && now - mic.lastSpawn > 260 - raw * 180) {
     mic.lastSpawn = now;
     const n = 1 + Math.floor(raw * 2.5);
@@ -457,7 +457,7 @@ function updateMic(now) {
     }
   }
 
-  // son fort et soudain (clap, cri de joie) -> explosion de confettis
+  // loud, sudden sound (clap, happy shout) -> confetti explosion
   if (!ignoring && raw > 0.75 && raw - mic.prevRaw > 0.35 && now - mic.lastClap > 500) {
     mic.lastClap = now;
     const x = rand(W * 0.25, W * 0.75), y = rand(H * 0.25, H * 0.75);
@@ -467,14 +467,14 @@ function updateMic(now) {
   mic.prevRaw = raw;
 }
 
-// ---------- Reconnaissance vocale : dire un animal le fait apparaître ----------
+// ---------- Speech recognition: saying an animal's name makes it appear ----------
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 function normalizeWord(s) {
   return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 }
 
-// mot prononcé -> animal (avec pluriels : chiens, chevaux, oiseaux…)
+// spoken word -> animal (with plurals: chiens, chevaux, oiseaux…)
 const ANIMAL_BY_WORD = new Map();
 for (const a of ANIMALS) {
   for (const w of [a[1], ...a[2]]) {
@@ -496,7 +496,7 @@ function findAnimals(transcript) {
 const listener = {
   rec: null,
   running: false,
-  fired: new Map(), // index de résultat -> nb d'animaux déjà affichés (évite les doublons des résultats intermédiaires)
+  fired: new Map(), // result index -> number of animals already shown (avoids duplicates from interim results)
 };
 
 function showAnimalFromVoice(animal) {
@@ -515,15 +515,15 @@ function showAnimalFromVoice(animal) {
   p.life = 7;
   p.vx *= 0.3; p.vy *= 0.3;
   burst(p.x, p.y, hue, 45, 1.6);
-  // quelques petits copains autour
+  // a few little buddies around it
   for (let i = 0; i < 4; i++) {
     setTimeout(() => spawnShape({ type: 'animal', animal: [emoji, name], size: minDim * rand(0.04, 0.07) }), 150 + i * 120);
   }
-  // petit arpège joyeux
+  // short happy arpeggio
   [0, 2, 4, 7].forEach((n, i) => setTimeout(() => playNote(NOTES[n], 'triangle', 0.6, 0.18), i * 90));
 }
 
-// Petit indicateur discret en bas à gauche : état de l'écoute + ce qui est entendu
+// Small, discreet bottom-left indicator: listening state + what was heard
 const ear = $('#ear');
 let earTimer = 0;
 function setEar(state, text = '') {
@@ -543,7 +543,7 @@ const SPEECH_ERRORS = {
   'language-not-supported': 'français non disponible',
 };
 
-listener.errors = 0;      // erreurs consécutives, pour espacer les relances
+listener.errors = 0;      // consecutive errors, used to back off restarts
 listener.needsGesture = false;
 
 function startListening() {
@@ -551,7 +551,7 @@ function startListening() {
   const rec = new SpeechRec();
   rec.lang = 'fr-FR';
   rec.continuous = true;
-  rec.interimResults = true; // réaction rapide, dès le mot reconnu
+  rec.interimResults = true; // react fast, as soon as the word is recognized
   rec.maxAlternatives = 1;
 
   rec.onstart = () => setEar('listening');
@@ -566,7 +566,7 @@ function startListening() {
       const already = listener.fired.get(i) || 0;
       for (let k = already; k < found.length; k++) {
         const a = found[k];
-        // ignorer uniquement l'écho du nom que l'app vient elle-même de prononcer
+        // only ignore the echo of the name the app itself just said
         const echo = normalizeWord(a[1]) === lastSpoken.word && now - lastSpoken.t < 2500;
         if (!echo) showAnimalFromVoice(a);
       }
@@ -577,13 +577,13 @@ function startListening() {
   rec.onerror = (e) => {
     if (e.error === 'no-speech' || e.error === 'aborted') return; // normal
     listener.errors++;
-    console.warn('Reconnaissance vocale :', e.error, e.message);
+    console.warn('Speech recognition:', e.error, e.message);
     setEar('error', SPEECH_ERRORS[e.error] || e.error);
-    // Safari refuse une relance sans geste : on réessaiera à la prochaine touche
+    // Safari refuses to restart without a user gesture: retry on the next key press
     if (e.error === 'not-allowed' || e.error === 'service-not-allowed') listener.needsGesture = true;
   };
 
-  // Le navigateur coupe la reconnaissance régulièrement : on relance
+  // The browser stops recognition regularly: restart it
   rec.onend = () => {
     listener.running = false;
     listener.fired.clear();
@@ -599,12 +599,12 @@ function startListening() {
     listener.running = true;
     listener.fired.clear();
   } catch (err) {
-    console.warn('Impossible de démarrer la reconnaissance vocale', err);
+    console.warn('Unable to start speech recognition', err);
     setEar('error', 'impossible de démarrer l’écoute');
   }
 }
 
-// Appelé à chaque touche / toucher : relance l'écoute si elle attendait un geste (Safari)
+// Called on every key press / touch: restarts listening if it was waiting for a gesture (Safari)
 function ensureListening() {
   if (!started || !settings.listen || listener.running) return;
   listener.needsGesture = false;
@@ -615,7 +615,7 @@ document.addEventListener('visibilitychange', () => {
   if (started && settings.listen && document.visibilityState === 'visible') startListening();
 });
 
-// ---------- Réactions aux touches ----------
+// ---------- Key press reactions ----------
 function hashKey(str) {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
@@ -629,7 +629,7 @@ function onKeyInput(e) {
   const p = spawnShape();
   if (p.type === 'animal') speak(p.name);
 
-  // Espace / Entrée : petite pluie de bulles en plus
+  // Space / Enter: an extra shower of bubbles
   if (key === ' ' || key === 'Enter') {
     for (let i = 0; i < 5; i++) {
       spawnShape({ type: 'bubble', x: rand(0, W), y: H + 40, size: rand(25, 55), silent: true });
@@ -646,7 +646,7 @@ window.addEventListener('keydown', (e) => {
   e.stopPropagation();
   const now = performance.now();
   if (now - lastKeyTime < KEY_THROTTLE_MS) return;
-  if (e.repeat && now - lastKeyTime < 200) return; // touche maintenue : on ralentit
+  if (e.repeat && now - lastKeyTime < 200) return; // key held down: slow down
   lastKeyTime = now;
   onKeyInput(e);
   ensureListening();
@@ -654,7 +654,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => { if (started) e.preventDefault(); }, { capture: true });
 
-// ---------- Toucher / souris ----------
+// ---------- Touch / mouse ----------
 let lastTrail = 0, lastTrailShape = 0;
 canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
@@ -678,7 +678,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// ---------- Boucle d'animation ----------
+// ---------- Animation loop ----------
 let bgHue = 230;
 
 function update(dt) {
@@ -692,7 +692,7 @@ function update(dt) {
     } else if (p.type === 'bubble') {
       p.vx = Math.sin(p.age * 2 + p.phase) * 30;
     } else {
-      // rebond doux sur les bords
+      // soft bounce on the edges
       if (p.x < p.size || p.x > W - p.size) p.vx = -p.vx;
       if (p.y < p.size || p.y > H - p.size) p.vy = -p.vy;
     }
@@ -712,7 +712,7 @@ function update(dt) {
 }
 
 function render(now, dt) {
-  // fond qui change doucement de couleur
+  // background slowly changing color
   bgHue = (bgHue + dt * 4) % 360;
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, `hsl(${bgHue}, 55%, 12%)`);
@@ -720,7 +720,7 @@ function render(now, dt) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  // halo qui suit le son
+  // halo following the sound
   if (mic.level > 0.02) {
     const R = Math.min(W, H) * (0.25 + mic.level * 0.6);
     const halo = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, R);
@@ -729,7 +729,7 @@ function render(now, dt) {
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, W, H);
 
-    // anneaux concentriques qui pulsent
+    // pulsing concentric rings
     ctx.save();
     ctx.strokeStyle = `hsla(${(mic.hue + 40) % 360}, 90%, 70%, ${mic.level * 0.5})`;
     ctx.lineWidth = 4 + mic.level * 10;
@@ -765,16 +765,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-// ---------- Démarrage / plein écran ----------
+// ---------- Startup / fullscreen ----------
 let started = false;
 const fsBtn = $('#fullscreen-btn');
 
 async function enterFullscreen() {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    // Chrome/Edge : capture Échap & co. (il faut alors maintenir Échap pour sortir)
+    // Chrome/Edge: capture Escape & co. (Escape must then be held to exit)
     if (navigator.keyboard?.lock) await navigator.keyboard.lock();
-  } catch (_) { /* pas grave */ }
+  } catch (_) { /* not a big deal */ }
 }
 
 document.addEventListener('fullscreenchange', () => {
@@ -790,12 +790,12 @@ document.addEventListener('visibilitychange', () => {
   if (started && document.visibilityState === 'visible') keepAwake();
 });
 
-// Évite de fermer l'onglet par accident (Cmd+W)
+// Prevent closing the tab by accident (Cmd+W)
 window.addEventListener('beforeunload', (e) => {
   if (started) { e.preventDefault(); e.returnValue = ''; }
 });
 
-// Formulaire de démarrage
+// Start form
 $('#opt-sound').checked = settings.sound;
 $('#opt-mic').checked = settings.mic;
 $('#opt-voice').checked = settings.voice;
@@ -816,7 +816,7 @@ $('#go').addEventListener('click', async () => {
   settings.sensitivity = parseFloat($('#opt-sensitivity').value) || 1;
   saveSettings();
 
-  // On démarre tout de suite, sans attendre les permissions (micro, plein écran)
+  // Start right away, without waiting for permissions (mic, fullscreen)
   started = true;
   document.body.classList.add('playing');
   $('#start').hidden = true;
@@ -826,7 +826,7 @@ $('#go').addEventListener('click', async () => {
     initAudio();
     if (actx.state === 'suspended') actx.resume();
   } catch (err) {
-    console.warn('Audio indisponible', err);
+    console.warn('Audio unavailable', err);
   }
 
   enterFullscreen();
@@ -834,7 +834,7 @@ $('#go').addEventListener('click', async () => {
 
   if (settings.mic && actx && !mic.analyser) {
     initMic().catch((err) => {
-      console.warn('Micro indisponible', err);
+      console.warn('Microphone unavailable', err);
       settings.mic = false;
     });
   }
@@ -845,7 +845,7 @@ $('#go').addEventListener('click', async () => {
     setTimeout(() => { ear.hidden = true; }, 10000);
   }
 
-  // petit accueil
+  // little welcome
   for (let i = 0; i < 6; i++) setTimeout(() => spawnShape(), i * 120);
   playNote(NOTES[0]); setTimeout(() => playNote(NOTES[2]), 120); setTimeout(() => playNote(NOTES[4]), 240);
 });

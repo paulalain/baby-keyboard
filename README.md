@@ -1,56 +1,61 @@
 # 🎈 baby-keyboard (Bébé Clavier)
 
-Application web pour les tout-petits : chaque touche fait apparaître des formes aléatoires
-(bulles, ronds, carrés, triangles, étoiles, cœurs, animaux) accompagnées d'une note de musique.
-L'écran réagit aussi aux sons captés par le micro.
+A web app for toddlers: every key press makes random shapes appear
+(bubbles, circles, squares, triangles, stars, hearts, animals), each with a musical note.
+The screen also reacts to sounds picked up by the microphone.
 
-## Lancer
+The app's interface and voice are in French.
 
-Le micro nécessite un contexte sécurisé (`localhost` ou `https`), donc on passe par un petit serveur local :
+## Run locally
+
+The microphone requires a secure context (`localhost` or `https`), so use a small local server:
 
 ```bash
 cd baby-keyboard
 python3 -m http.server 8000
 ```
 
-Puis ouvrir <http://localhost:8000> (Chrome ou Edge recommandés), cocher les options et cliquer sur **C'est parti !**.
+Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options and click **C'est parti !**.
 
-## Ce qui se passe
+## What happens
 
-| Action | Réaction |
+| Action | Reaction |
 | --- | --- |
-| Touche quelconque | Forme aléatoire + note (même touche = même note, gamme pentatonique) |
-| Animal | Le nom de l'animal est dit en français |
-| Dire un animal (« chien », « meuh », « les chevaux »…) | L'animal apparaît en grand avec son nom (Chrome, Edge, Safari) |
-| Espace / Entrée | Pluie de bulles |
-| Toucher / clic | Forme à l'endroit touché, traînée de confettis en glissant |
-| Voix, chant | Halo coloré (couleur = hauteur du son) + bulles qui montent |
-| Clap, cri | Explosion de confettis + étoile |
+| Any key | Random shape + note (same key = same note, pentatonic scale) |
+| Animal | The animal's name is spoken in French |
+| Saying an animal (« chien », « meuh », « les chevaux »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
+| Space / Enter | Shower of bubbles |
+| Touch / click | Shape where you touched, confetti trail when dragging |
+| Voice, singing | Colored halo (color = pitch) + rising bubbles |
+| Clap, shout | Confetti explosion + star |
 
-## Sécurité pour bébé
+A small 👂 indicator in the bottom-left corner shows whether the app is listening, what it heard,
+and any speech recognition error.
 
-- Plein écran + verrouillage clavier (Chrome/Edge) : **maintenir Échap** pour sortir.
-- L'écran reste allumé (Wake Lock).
-- Confirmation avant fermeture de l'onglet.
-- Les touches système (Cmd+Q, Cmd+Tab…) ne peuvent pas être bloquées par une page web :
-  pour un verrouillage total, utiliser l'Accès guidé (iPad) ou un mode kiosque.
+## Baby safety
 
-## Fichiers
+- Fullscreen + keyboard lock (Chrome/Edge): **hold Escape** to exit.
+- The screen stays on (Wake Lock).
+- Confirmation before closing the tab.
+- System shortcuts (Cmd+Q, Cmd+Tab…) cannot be blocked by a web page:
+  for a full lock, use Guided Access (iPad) or a kiosk mode.
 
-- `index.html` — écran de démarrage et canvas
+## Files
+
+- `index.html` — start screen and canvas
 - `style.css` — styles
-- `app.js` — formes, animation, audio (Web Audio), micro, synthèse vocale
+- `app.js` — shapes, animation, audio (Web Audio), microphone, speech synthesis and recognition
 
-## Déployer sur Vercel
+## Deploy to Vercel
 
-Site 100 % statique, aucune configuration nécessaire : importer le dépôt GitHub sur
-<https://vercel.com/new> (Framework preset : **Other**, pas de commande de build), ou en CLI :
+100% static site, no configuration needed: import the GitHub repository at
+<https://vercel.com/new> (Framework preset: **Other**, no build command), or use the CLI:
 
 ```bash
 npx vercel --prod
 ```
 
-Vercel sert en HTTPS, donc le micro fonctionne.
+Vercel serves over HTTPS, so the microphone works.
 
-> La reconnaissance vocale utilise l'API Web Speech du navigateur : dans Chrome, l'audio est
-> envoyé aux serveurs de Google pour être transcrit. Décocher l'option pour la désactiver.
+> Speech recognition uses the browser's Web Speech API: in Chrome, audio is sent to
+> Google's servers to be transcribed. Uncheck the option to disable it.

@@ -13,12 +13,6 @@ const easeOutBack = (t) => {
   const c1 = 1.70158, c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 };
-function weightedPick(table) {
-  const total = table.reduce((s, [, w]) => s + w, 0);
-  let r = Math.random() * total;
-  for (const [v, w] of table) { if ((r -= w) <= 0) return v; }
-  return table[0][0];
-}
 
 // ---------- Data ----------
 // [emoji, name, other words recognized by voice (synonyms, animal sounds…)]
@@ -68,50 +62,14 @@ const ANIMALS = [
   ['🦀', 'crabe', []],
 ];
 
-const SHAPE_WEIGHTS = [
-  ['bubble', 3], ['circle', 2], ['square', 1.5], ['triangle', 1.5],
-  ['star', 2], ['heart', 1.5], ['animal', 3],
-];
+// Bubble colors (each bubble key always gives the same color)
+const BUBBLE_HUES = [0, 28, 52, 125, 190, 215, 275, 330];
 
-// Other emojis (rendered like animals, but not recognized by voice)
-const OBJECTS = [
-  ['🍎', 'pomme'], ['🍌', 'banane'], ['🍓', 'fraise'], ['🍒', 'cerises'], ['🍉', 'pastèque'],
-  ['🥕', 'carotte'], ['🍪', 'biscuit'], ['🍦', 'glace'], ['🎂', 'gâteau'], ['🚗', 'voiture'],
-  ['🚒', 'camion de pompiers'], ['🚜', 'tracteur'], ['🚂', 'train'], ['✈️', 'avion'], ['🚁', 'hélicoptère'],
-  ['🚀', 'fusée'], ['⛵', 'bateau'], ['🚲', 'vélo'], ['⚽', 'ballon'], ['☀️', 'soleil'],
-  ['🌙', 'lune'], ['🌈', 'arc-en-ciel'], ['🌸', 'fleur'], ['🌳', 'arbre'], ['🏠', 'maison'],
-  ['🥁', 'tambour'], ['🎵', 'musique'], ['👶', 'bébé'],
-];
-
-// Named colors, with masculine / feminine forms for grammatical agreement
-const COLORS = [
-  { hue: 0, m: 'rouge', f: 'rouge' },
-  { hue: 28, m: 'orange', f: 'orange' },
-  { hue: 52, m: 'jaune', f: 'jaune' },
-  { hue: 125, m: 'vert', f: 'verte' },
-  { hue: 215, m: 'bleu', f: 'bleue' },
-  { hue: 275, m: 'violet', f: 'violette' },
-  { hue: 330, m: 'rose', f: 'rose' },
-];
-
-const SHAPES = [
-  { type: 'circle', name: 'rond', fem: false },
-  { type: 'square', name: 'carré', fem: false },
-  { type: 'triangle', name: 'triangle', fem: false },
-  { type: 'star', name: 'étoile', fem: true },
-  { type: 'heart', name: 'cœur', fem: false },
-  { type: 'bubble', name: 'bulle', fem: true },
-];
-
-// Everything a key can produce. Each key is bound to exactly one item (see itemForKey).
+// Everything a key can produce: one animal, or a cloud of bubbles of one color.
+// Each key is bound to exactly one item (see itemForKey). Bubbles are never named.
 const CATALOG = [
-  ...SHAPES.flatMap((s) => COLORS.map((c) => ({
-    type: s.type,
-    hue: c.hue,
-    name: `${s.name} ${s.fem ? c.f : c.m}`,
-  }))),
   ...ANIMALS.map(([emoji, name]) => ({ type: 'animal', emoji, name })),
-  ...OBJECTS.map(([emoji, name]) => ({ type: 'animal', emoji, name })),
+  ...BUBBLE_HUES.flatMap((hue) => [{ type: 'bubble', hue }, { type: 'bubble', hue }]),
 ];
 
 // Pentatonic scale (C major): always sounds nice, whatever the baby types
@@ -160,7 +118,7 @@ function addParticle(p) {
 }
 
 function spawnShape(opts = {}) {
-  const type = opts.type || weightedPick(SHAPE_WEIGHTS);
+  const type = opts.type || (Math.random() < 0.7 ? 'animal' : 'bubble');
   const minDim = Math.min(W, H);
   const size = opts.size || rand(minDim * 0.06, minDim * 0.14);
   const margin = size * 1.2;
@@ -178,7 +136,6 @@ function spawnShape(opts = {}) {
     hue,
     age: 0,
     life: rand(4, 7),
-    face: opts.face ?? ((type === 'circle' || type === 'square' || type === 'star' || type === 'heart') && Math.random() < 0.45),
     phase: rand(0, Math.PI * 2),
     silent: !!opts.silent,
   };
@@ -221,56 +178,6 @@ function burst(x, y, hue, n = 12, power = 1) {
 // ---------- Shape drawing ----------
 const color = (h, l = 60, a = 1) => `hsla(${h}, 90%, ${l}%, ${a})`;
 
-function starPath(r) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 ? r * 0.45 : r;
-    ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-  }
-  ctx.closePath();
-}
-
-function heartPath(r) {
-  ctx.beginPath();
-  ctx.moveTo(0, r * 0.9);
-  ctx.bezierCurveTo(-r * 1.4, 0, -r * 0.75, -r * 1.1, 0, -r * 0.4);
-  ctx.bezierCurveTo(r * 0.75, -r * 1.1, r * 1.4, 0, 0, r * 0.9);
-  ctx.closePath();
-}
-
-function trianglePath(r) {
-  ctx.beginPath();
-  for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 1.05);
-  }
-  ctx.closePath();
-}
-
-function drawFace(r) {
-  ctx.fillStyle = 'rgba(30, 20, 60, 0.85)';
-  const ey = -r * 0.12, ex = r * 0.28, er = r * 0.09;
-  ctx.beginPath(); ctx.arc(-ex, ey, er, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(30, 20, 60, 0.85)';
-  ctx.lineWidth = r * 0.08;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.28, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-  // cheeks
-  ctx.fillStyle = 'rgba(255, 120, 160, 0.45)';
-  ctx.beginPath(); ctx.arc(-r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(r * 0.48, r * 0.15, r * 0.1, 0, Math.PI * 2); ctx.fill();
-}
-
-function fillShape(r, h) {
-  ctx.fillStyle = color(h, 60);
-  ctx.fill();
-  ctx.lineWidth = Math.max(2, r * 0.07);
-  ctx.strokeStyle = color(h, 85, 0.9);
-  ctx.stroke();
-}
-
 function drawParticle(p, scale, alpha) {
   const r = p.size * scale;
   if (r <= 0.5) return;
@@ -280,29 +187,6 @@ function drawParticle(p, scale, alpha) {
   ctx.rotate(p.rot);
 
   switch (p.type) {
-    case 'circle':
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
-      fillShape(r, p.hue);
-      if (p.face) drawFace(r);
-      break;
-    case 'square':
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, r * 0.3);
-      else ctx.rect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8);
-      fillShape(r, p.hue);
-      if (p.face) drawFace(r * 0.9);
-      break;
-    case 'triangle':
-      trianglePath(r); fillShape(r, p.hue);
-      break;
-    case 'star':
-      starPath(r); fillShape(r, p.hue);
-      if (p.face) drawFace(r * 0.55);
-      break;
-    case 'heart':
-      heartPath(r); fillShape(r, p.hue);
-      if (p.face) { ctx.translate(0, -r * 0.1); drawFace(r * 0.6); }
-      break;
     case 'bubble': {
       const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.05, 0, 0, r);
       g.addColorStop(0, 'rgba(255,255,255,0.85)');
@@ -397,6 +281,42 @@ function playPop() {
   markSelfSound(200);
 }
 
+// ---------- Voice ----------
+// Animal names are pre-recorded with a natural neural voice (audio/*.mp3, generated by
+// scripts/generate_voices.py). The browser's speech synthesis is only a fallback.
+const voiceClips = new Map(); // animal name -> AudioBuffer
+let voiceOut = null;          // gain node for the voice (louder than the notes)
+let currentClip = null;
+
+// Must match slug() in scripts/generate_voices.py
+function voiceSlug(name) {
+  return normalizeWord(name).replace(/[^a-z]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function loadVoiceClips() {
+  if (!actx || voiceClips.size) return;
+  voiceOut = actx.createGain();
+  voiceOut.gain.value = 1;
+  voiceOut.connect(actx.destination);
+  for (const [, name] of ANIMALS) {
+    fetch(`audio/${voiceSlug(name)}.mp3`)
+      .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(res.status)))
+      .then((data) => actx.decodeAudioData(data))
+      .then((buf) => voiceClips.set(name, buf))
+      .catch(() => { /* missing clip: speech synthesis fallback */ });
+  }
+}
+
+function playClip(buf) {
+  if (currentClip) { try { currentClip.stop(); } catch (_) {} }
+  const src = actx.createBufferSource();
+  src.buffer = buf;
+  src.connect(voiceOut);
+  src.start();
+  currentClip = src;
+  markSelfSound(buf.duration * 1000 + 300);
+}
+
 // The Web Speech API doesn't expose a voice's gender, so we rank voices by name.
 // Female French voices, best first (macOS, Chrome, Windows/Edge).
 const FEMALE_VOICES = [
@@ -441,10 +361,15 @@ if ('speechSynthesis' in window) {
 let lastSpoken = { animals: [], t: 0 }; // so the app doesn't "hear" itself
 
 function speak(text) {
-  if (!settings.voice || !('speechSynthesis' in window)) return;
+  if (!settings.voice) return;
+  lastSpoken = { animals: findAnimals(text).map((a) => a[1]), t: performance.now() };
+  const clip = voiceClips.get(text);
+  if (clip && actx) { playClip(clip); return; }
+
+  // Fallback: browser speech synthesis
+  if (!('speechSynthesis' in window)) return;
   // the newest item always wins: interrupt whatever was being said
   if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-  lastSpoken = { animals: findAnimals(text).map((a) => a[1]), t: performance.now() };
   const u = new SpeechSynthesisUtterance(text);
   u.onend = () => { lastSpoken.t = performance.now(); };
   u.lang = 'fr-FR';
@@ -535,7 +460,7 @@ function updateMic(now) {
     mic.lastClap = now;
     const x = rand(W * 0.25, W * 0.75), y = rand(H * 0.25, H * 0.75);
     burst(x, y, mic.hue, 40, 1.6);
-    spawnShape({ type: 'star', x, y, hue: mic.hue, silent: true });
+    spawnShape({ type: 'bubble', x, y, hue: mic.hue, size: Math.min(W, H) * 0.12, silent: true });
   }
   mic.prevRaw = raw;
 }
@@ -704,16 +629,26 @@ function itemForKey(e) {
   return CATALOG[hashKey(e.code || e.key || '') % CATALOG.length];
 }
 
-// Spawns a catalog item (same look every time) and says its name
+// Spawns a catalog item (same look every time): an animal, named out loud,
+// or a cloud of bubbles of the item's color (not named)
 function spawnItem(item, opts = {}) {
-  const p = spawnShape({
-    ...opts,
-    type: item.type,
-    hue: item.type === 'animal' ? undefined : item.hue,
-    animal: item.type === 'animal' ? [item.emoji, item.name] : undefined,
-    face: item.type !== 'bubble' && item.type !== 'triangle',
-  });
-  speak(item.name);
+  if (item.type === 'animal') {
+    const p = spawnShape({ ...opts, type: 'animal', animal: [item.emoji, item.name] });
+    speak(item.name);
+    return p;
+  }
+  const minDim = Math.min(W, H);
+  const p = spawnShape({ ...opts, type: 'bubble', hue: item.hue, size: minDim * rand(0.08, 0.12) });
+  for (let i = 0; i < 5; i++) {
+    spawnShape({
+      type: 'bubble',
+      hue: (item.hue + rand(-12, 12) + 360) % 360,
+      x: p.x + rand(-1.5, 1.5) * p.size,
+      y: p.y + rand(-1, 2) * p.size,
+      size: minDim * rand(0.025, 0.06),
+      silent: true,
+    });
+  }
   return p;
 }
 
@@ -917,6 +852,7 @@ $('#go').addEventListener('click', async () => {
 
   try {
     initAudio();
+    loadVoiceClips();
     if (actx.state === 'suspended') actx.resume();
   } catch (err) {
     console.warn('Audio unavailable', err);

@@ -1,7 +1,7 @@
 # 🎈 baby-keyboard (Bébé Clavier)
 
-A web app for toddlers: every key press makes random shapes appear
-(bubbles, circles, squares, triangles, stars, hearts, animals), each with a musical note.
+A web app for toddlers: every key press makes an animal or a cloud of bubbles appear,
+with a piano-like note.
 The screen also reacts to sounds picked up by the microphone.
 
 The app's interface and voice are in French.
@@ -21,15 +21,28 @@ Then open <http://localhost:8000> (Chrome or Edge recommended), pick the options
 
 | Action | Reaction |
 | --- | --- |
-| Any key | Always the same item for a given key (colored shape, animal or emoji) + its note, and its name is spoken in French by a female voice (« cœur rouge », « lion », « fusée ») |
+| Any key | Always the same thing for a given key: an animal (named out loud) or a cloud of bubbles of one color (not named), plus the key's note |
 | Saying an animal (« chien », « meuh », « les chevaux »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
 | Space / Enter | Shower of bubbles |
 | Touch / click | Random item where you touched (also named), confetti trail when dragging |
 | Voice, singing | Colored halo (color = pitch) + rising bubbles |
-| Clap, shout | Confetti explosion + star |
+| Clap, shout | Confetti explosion + big bubble |
 
-The voice is a female French voice picked by name (Audrey, Google français, Denise, Flo…); on macOS,
-installing *Audrey (Enhanced)* in System Settings › Accessibility › Spoken Content gives the nicest result.
+## Voice
+
+Animal names are pre-recorded MP3s in `audio/`, made with a natural female neural voice
+(Microsoft *Vivienne*, via [edge-tts](https://github.com/rany2/edge-tts)), so they don't sound robotic.
+The browser's speech synthesis is only used as a fallback if a file is missing.
+
+After adding an animal to `ANIMALS` in `app.js`, generate its recording:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install edge-tts
+.venv/bin/python scripts/generate_voices.py            # only missing files
+.venv/bin/python scripts/generate_voices.py --force --voice fr-FR-DeniseNeural   # change the voice
+```
+
+Other female French voices: `fr-FR-DeniseNeural`, `fr-FR-EloiseNeural`, `fr-BE-CharlineNeural`, `fr-CA-SylvieNeural`.
 
 A small 👂 indicator in the bottom-left corner shows whether the app is listening, what it heard,
 and any speech recognition error.
@@ -46,7 +59,9 @@ and any speech recognition error.
 
 - `index.html` — start screen and canvas
 - `style.css` — styles
-- `app.js` — shapes, animation, audio (Web Audio), microphone, speech synthesis and recognition
+- `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
+- `audio/` — recorded animal names
+- `scripts/generate_voices.py` — regenerates the recordings
 
 ## Deploy to Vercel
 

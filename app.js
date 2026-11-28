@@ -21,14 +21,51 @@ function weightedPick(table) {
 }
 
 // ---------- Données ----------
+// [emoji, nom, autres mots reconnus à la voix (synonymes, cris…)]
 const ANIMALS = [
-  ['🐶', 'chien'], ['🐱', 'chat'], ['🐭', 'souris'], ['🐰', 'lapin'], ['🦊', 'renard'],
-  ['🐻', 'ours'], ['🐼', 'panda'], ['🐨', 'koala'], ['🐯', 'tigre'], ['🦁', 'lion'],
-  ['🐮', 'vache'], ['🐷', 'cochon'], ['🐸', 'grenouille'], ['🐵', 'singe'], ['🐔', 'poule'],
-  ['🐧', 'pingouin'], ['🐤', 'poussin'], ['🦆', 'canard'], ['🦉', 'hibou'], ['🐴', 'cheval'],
-  ['🦄', 'licorne'], ['🐝', 'abeille'], ['🦋', 'papillon'], ['🐌', 'escargot'], ['🐞', 'coccinelle'],
-  ['🐢', 'tortue'], ['🐙', 'pieuvre'], ['🐠', 'poisson'], ['🐬', 'dauphin'], ['🐳', 'baleine'],
-  ['🦒', 'girafe'], ['🐘', 'éléphant'], ['🦓', 'zèbre'], ['🐑', 'mouton'], ['🦀', 'crabe'],
+  ['🐶', 'chien', ['toutou', 'chiot', 'ouaf', 'wouf']],
+  ['🐱', 'chat', ['minou', 'chaton', 'miaou']],
+  ['🐭', 'souris', []],
+  ['🐰', 'lapin', ['lapinou']],
+  ['🦊', 'renard', []],
+  ['🐻', 'ours', ['nounours', 'ourson']],
+  ['🐼', 'panda', []],
+  ['🐨', 'koala', []],
+  ['🐯', 'tigre', []],
+  ['🦁', 'lion', ['roar']],
+  ['🐮', 'vache', ['meuh', 'meu']],
+  ['🐷', 'cochon', ['groin', 'cochonnet']],
+  ['🐸', 'grenouille', ['croa']],
+  ['🐵', 'singe', ['ouistiti']],
+  ['🐔', 'poule', ['cot', 'poulette']],
+  ['🐓', 'coq', ['cocorico']],
+  ['🐧', 'pingouin', ['manchot']],
+  ['🐤', 'poussin', ['piou']],
+  ['🐦', 'oiseau', ['cui']],
+  ['🦆', 'canard', ['coin']],
+  ['🦉', 'hibou', ['chouette']],
+  ['🐴', 'cheval', ['dada', 'poney']],
+  ['🦄', 'licorne', []],
+  ['🐝', 'abeille', ['bzz']],
+  ['🦋', 'papillon', []],
+  ['🐌', 'escargot', []],
+  ['🐞', 'coccinelle', []],
+  ['🐢', 'tortue', []],
+  ['🐙', 'pieuvre', ['poulpe']],
+  ['🐠', 'poisson', []],
+  ['🐬', 'dauphin', []],
+  ['🐳', 'baleine', []],
+  ['🦈', 'requin', []],
+  ['🐊', 'crocodile', ['croco']],
+  ['🦖', 'dinosaure', ['dino']],
+  ['🐺', 'loup', ['hou']],
+  ['🦔', 'hérisson', []],
+  ['🐿️', 'écureuil', []],
+  ['🦒', 'girafe', []],
+  ['🐘', 'éléphant', []],
+  ['🦓', 'zèbre', []],
+  ['🐑', 'mouton', ['bee', 'agneau']],
+  ['🦀', 'crabe', []],
 ];
 
 const SHAPE_WEIGHTS = [
@@ -43,7 +80,7 @@ const MAX_PARTICLES = 220;
 const KEY_THROTTLE_MS = 70;
 
 // ---------- Réglages ----------
-const settings = { sound: true, mic: true, voice: true, sensitivity: 1 };
+const settings = { sound: true, mic: true, voice: true, listen: true, sensitivity: 1 };
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('baby-keyboard') || '{}'));
 } catch (_) { /* stockage indisponible */ }
@@ -248,6 +285,15 @@ function drawParticle(p, scale, alpha) {
       ctx.font = `${r * 2}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(p.emoji, 0, r * 0.08);
+      if (p.label) {
+        ctx.font = `900 ${r * 0.5}px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif`;
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = r * 0.1;
+        ctx.strokeStyle = '#fff';
+        ctx.strokeText(p.label, 0, r * 1.35);
+        ctx.fillStyle = color(p.hue, 50);
+        ctx.fillText(p.label, 0, r * 1.35);
+      }
       break;
     case 'letter':
       ctx.font = `900 ${r * 2}px "Arial Rounded MT Bold","Nunito",system-ui,sans-serif`;
@@ -336,10 +382,14 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = pickVoice;
 }
 
+let lastSpoken = { word: '', t: 0 }; // pour ne pas « s'entendre » soi-même
+
 function speak(text) {
   if (!settings.voice || !('speechSynthesis' in window)) return;
   if (speechSynthesis.speaking) return; // pas de file d'attente interminable
+  lastSpoken = { word: normalizeWord(text), t: performance.now() };
   const u = new SpeechSynthesisUtterance(text);
+  u.onend = () => { lastSpoken.t = performance.now(); };
   u.lang = 'fr-FR';
   if (frVoice) u.voice = frVoice;
   u.rate = 0.9;
@@ -431,6 +481,116 @@ function updateMic(now) {
   }
   mic.prevRaw = raw;
 }
+
+// ---------- Reconnaissance vocale : dire un animal le fait apparaître ----------
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function normalizeWord(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+}
+
+// mot prononcé -> animal (avec pluriels : chiens, chevaux, oiseaux…)
+const ANIMAL_BY_WORD = new Map();
+for (const a of ANIMALS) {
+  for (const w of [a[1], ...a[2]]) {
+    const n = normalizeWord(w);
+    ANIMAL_BY_WORD.set(n, a);
+    ANIMAL_BY_WORD.set(n + 's', a);
+    ANIMAL_BY_WORD.set(n + 'x', a);
+    if (n.endsWith('al')) ANIMAL_BY_WORD.set(n.slice(0, -2) + 'aux', a);
+  }
+}
+
+function findAnimals(transcript) {
+  return normalizeWord(transcript)
+    .split(/[^a-z]+/)
+    .map((w) => ANIMAL_BY_WORD.get(w))
+    .filter(Boolean);
+}
+
+const listener = {
+  rec: null,
+  running: false,
+  fired: new Map(), // index de résultat -> nb d'animaux déjà affichés (évite les doublons des résultats intermédiaires)
+};
+
+function showAnimalFromVoice(animal) {
+  const [emoji, name] = animal;
+  const minDim = Math.min(W, H);
+  const hue = rand(0, 360);
+  const p = spawnShape({
+    type: 'animal',
+    animal,
+    x: rand(W * 0.25, W * 0.75),
+    y: rand(H * 0.25, H * 0.6),
+    size: minDim * 0.17,
+    hue,
+  });
+  p.label = name.charAt(0).toUpperCase() + name.slice(1);
+  p.life = 7;
+  p.vx *= 0.3; p.vy *= 0.3;
+  burst(p.x, p.y, hue, 45, 1.6);
+  // quelques petits copains autour
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => spawnShape({ type: 'animal', animal: [emoji, name], size: minDim * rand(0.04, 0.07) }), 150 + i * 120);
+  }
+  // petit arpège joyeux
+  [0, 2, 4, 7].forEach((n, i) => setTimeout(() => playNote(NOTES[n], 'triangle', 0.6, 0.18), i * 90));
+}
+
+function startListening() {
+  if (!SpeechRec || listener.running) return;
+  const rec = new SpeechRec();
+  rec.lang = 'fr-FR';
+  rec.continuous = true;
+  rec.interimResults = true; // réaction rapide, dès le mot reconnu
+  rec.maxAlternatives = 1;
+
+  rec.onresult = (e) => {
+    const now = performance.now();
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const found = findAnimals(e.results[i][0].transcript);
+      const already = listener.fired.get(i) || 0;
+      for (let k = already; k < found.length; k++) {
+        const a = found[k];
+        // ignorer l'app qui prononce elle-même le nom d'un animal
+        const echo = window.speechSynthesis?.speaking ||
+          (normalizeWord(a[1]) === lastSpoken.word && now - lastSpoken.t < 3000);
+        if (!echo) showAnimalFromVoice(a);
+      }
+      listener.fired.set(i, Math.max(already, found.length));
+    }
+  };
+
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      console.warn('Reconnaissance vocale refusée', e.error);
+      settings.listen = false;
+    }
+  };
+
+  // Chrome coupe la reconnaissance régulièrement : on relance
+  rec.onend = () => {
+    listener.running = false;
+    listener.fired.clear();
+    if (started && settings.listen && document.visibilityState === 'visible') {
+      setTimeout(startListening, 300);
+    }
+  };
+
+  try {
+    rec.start();
+    listener.rec = rec;
+    listener.running = true;
+    listener.fired.clear();
+  } catch (err) {
+    console.warn('Impossible de démarrer la reconnaissance vocale', err);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (started && settings.listen && document.visibilityState === 'visible') startListening();
+});
 
 // ---------- Réactions aux touches ----------
 function hashKey(str) {
@@ -622,11 +782,19 @@ $('#opt-sound').checked = settings.sound;
 $('#opt-mic').checked = settings.mic;
 $('#opt-voice').checked = settings.voice;
 $('#opt-sensitivity').value = settings.sensitivity;
+$('#opt-listen').checked = settings.listen;
+if (!SpeechRec) {
+  $('#opt-listen').checked = false;
+  $('#opt-listen').disabled = true;
+  $('#listen-label').title = 'Non disponible dans ce navigateur (utiliser Chrome, Edge ou Safari)';
+  $('#listen-label').style.opacity = 0.5;
+}
 
 $('#go').addEventListener('click', async () => {
   settings.sound = $('#opt-sound').checked;
   settings.mic = $('#opt-mic').checked;
   settings.voice = $('#opt-voice').checked;
+  settings.listen = $('#opt-listen').checked && !!SpeechRec;
   settings.sensitivity = parseFloat($('#opt-sensitivity').value) || 1;
   saveSettings();
 
@@ -652,6 +820,8 @@ $('#go').addEventListener('click', async () => {
       settings.mic = false;
     });
   }
+
+  if (settings.listen) startListening();
 
   // petit accueil
   for (let i = 0; i < 6; i++) setTimeout(() => spawnShape(), i * 120);

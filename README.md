@@ -22,6 +22,7 @@ Puis ouvrir <http://localhost:8000> (Chrome ou Edge recommandés), cocher les op
 | Touche quelconque | Forme aléatoire + note (même touche = même note, gamme pentatonique) |
 | Lettre / chiffre | Parfois la lettre s'affiche en grand et est prononcée |
 | Animal | Le nom de l'animal est dit en français |
+| Dire un animal (« chien », « meuh », « les chevaux »…) | L'animal apparaît en grand avec son nom (Chrome, Edge, Safari) |
 | Espace / Entrée | Pluie de bulles |
 | Toucher / clic | Forme à l'endroit touché, traînée de confettis en glissant |
 | Voix, chant | Halo coloré (couleur = hauteur du son) + bulles qui montent |
@@ -51,3 +52,6 @@ npx vercel --prod
 ```
 
 Vercel sert en HTTPS, donc le micro fonctionne.
+
+> La reconnaissance vocale utilise l'API Web Speech du navigateur : dans Chrome, l'audio est
+> envoyé aux serveurs de Google pour être transcrit. Décocher l'option pour la désactiver.

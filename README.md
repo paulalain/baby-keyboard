@@ -34,6 +34,11 @@ The start screen offers two modes:
   | Space | Kick + crash |
 
   On a touch screen the screen is split into the same 4 bands. Other keys play one of the "other sounds".
+- **Noël** — every key press (or touch) plays the next note of a Christmas carol, so the baby
+  "plays" the tune at their own pace: Vive le vent (Jingle Bells), Douce nuit (Silent Night),
+  Mon beau sapin (O Tannenbaum) and We Wish You a Merry Christmas, one after the other (all public domain).
+  Snow falls all the time; each key adds a snowflake and a Santa, a Christmas tree, a present, a snowman…
+  Now and then (and at the end of each carol) Santa says « Oh oh oh ! ».
 
 ## What happens (Normal mode)
 
@@ -92,6 +97,7 @@ On an iPad, Guided Access locks everything.
 - `index.html` — start screen and canvas
 - `style.css` — styles
 - `music.js` — Music mode (keyboard rows, sampled instruments, synthesized drums and effects)
+- `christmas.js` — Christmas mode (carols, snow, Santa's « Oh oh oh », recorded in `audio/noel` with edge-tts, voice fr-FR-HenriNeural)
 - `audio/piano`, `audio/guitar`, `audio/other` — instrument samples
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names

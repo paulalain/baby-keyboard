@@ -248,6 +248,7 @@ const canPop = makeLimiter(2, 1.5);   // bubble pop sounds
 // ---------- Settings ----------
 const settings = { mode: 'normal', sound: true, mic: true, voice: true, listen: true, sensitivity: 1 };
 const isMusicMode = () => settings.mode === 'music';
+const isChristmasMode = () => settings.mode === 'christmas';
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('baby-keyboard') || '{}'));
 } catch (_) { /* storage unavailable */ }
@@ -387,6 +388,15 @@ function drawParticle(p, scale, alpha) {
         ctx.fillStyle = color(p.hue, 50);
         ctx.fillText(p.label, 0, r * 1.35);
       }
+      break;
+    case 'flake': // Christmas mode
+      ctx.font = `${r * 2}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.emoji, 0, 0);
+      break;
+    case 'snow':
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fill();
       break;
     case 'confetti':
       ctx.fillStyle = color(p.hue, 65);
@@ -904,6 +914,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') return; // Escape alone does nothing
   restoreFullscreen();
   if (isMusicMode()) { Music.onKey(e); return; }
+  if (isChristmasMode()) { Christmas.onKey(e); return; }
   const now = performance.now();
   if (now - lastKeyTime < KEY_THROTTLE_MS) return;
   if (e.repeat && now - lastKeyTime < 200) return; // key held down: slow down
@@ -926,6 +937,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!started) return;
   restoreFullscreen();
   if (isMusicMode()) { Music.onPointer(e); return; }
+  if (isChristmasMode()) { Christmas.onPointer(e); return; }
   ensureListening();
   if (!canSpawn()) return;
   spawnItem(pick(CATALOG), { x: e.clientX, y: e.clientY });
@@ -941,6 +953,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (now - lastTrailShape > 300) {
     lastTrailShape = now;
     if (isMusicMode()) { Music.onPointer(e); return; }
+    if (isChristmasMode()) { Christmas.onPointer(e); return; }
     spawnShape({ x: e.clientX, y: e.clientY, type: 'bubble', size: rand(20, 40) });
     playNote(pick(NOTES), 'sine', 0.5, 0.12);
   }
@@ -960,6 +973,9 @@ function update(dt) {
       p.vx *= 1 - 1.5 * dt;
     } else if (p.type === 'bubble') {
       p.vx = Math.sin(p.age * 2 + p.phase) * 30;
+    } else if (p.type === 'flake' || p.type === 'snow') {
+      p.vx = Math.sin(p.age * 1.5 + p.phase) * 25; // swaying while falling
+      if (p.y > H + p.size * 2) p.age = p.life;
     } else {
       // soft bounce on the edges
       if (p.x < p.size || p.x > W - p.size) p.vx = -p.vx;
@@ -982,7 +998,7 @@ function update(dt) {
 
 function render(now, dt) {
   // background slowly changing color
-  bgHue = (bgHue + dt * 4) % 360;
+  bgHue = isChristmasMode() && started ? 225 : (bgHue + dt * 4) % 360; // Christmas: a night sky
   const g = ctx.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, `hsl(${bgHue}, 55%, 12%)`);
   g.addColorStop(1, `hsl(${(bgHue + 60) % 360}, 55%, 8%)`);
@@ -1016,6 +1032,10 @@ function render(now, dt) {
       drawParticle(p, 1, clamp(1 - p.age / p.life, 0, 1));
       continue;
     }
+    if (p.type === 'snow' || p.type === 'flake') {
+      drawParticle(p, 1, clamp(p.age / 0.5, 0, 1));
+      continue;
+    }
     const tIn = clamp(p.age / 0.45, 0, 1);
     const pop = easeOutBack(tIn);
     const fade = clamp((p.life - p.age) / 0.7, 0, 1);
@@ -1029,6 +1049,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   updateMic(now);
+  if (started && isChristmasMode()) Christmas.tick(dt);
   update(dt);
   render(now, dt);
   requestAnimationFrame(frame);
@@ -1067,14 +1088,14 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 // Start form
-// Mode choice (normal / music): the normal-only options are hidden in music mode
+// Mode choice (normal / music / christmas): the normal-only options are hidden in the other modes
 function showMode(mode) {
   settings.mode = mode;
   document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
-  document.querySelectorAll('.normal-only').forEach((el) => { el.hidden = mode === 'music'; });
+  document.querySelectorAll('.normal-only').forEach((el) => { el.hidden = mode !== 'normal'; });
 }
 document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => showMode(b.dataset.mode)));
-showMode(settings.mode === 'music' ? 'music' : 'normal');
+showMode(['music', 'christmas'].includes(settings.mode) ? settings.mode : 'normal');
 
 $('#opt-sound').checked = settings.sound;
 $('#opt-mic').checked = settings.mic;
@@ -1106,7 +1127,7 @@ $('#go').addEventListener('click', async () => {
 
   try {
     initAudio();
-    if (!isMusicMode()) loadVoiceClips();
+    if (settings.mode === 'normal') loadVoiceClips();
     if (actx.state === 'suspended') actx.resume();
   } catch (err) {
     console.warn('Audio unavailable', err);
@@ -1123,6 +1144,7 @@ $('#go').addEventListener('click', async () => {
   }
 
   if (isMusicMode()) { Music.welcome(); return; }
+  if (isChristmasMode()) { Christmas.welcome(); return; }
 
   if (settings.listen) startListening();
   else if (!SpeechRec && $('#opt-listen').checked === false) {

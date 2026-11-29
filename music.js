@@ -355,5 +355,8 @@ const Music = (() => {
     ['KeyQ', 'KeyE', 'KeyT', 'KeyI'].forEach((code, i) => setTimeout(() => trigger(KEYS.get(code)), 400 + i * 150));
   }
 
-  return { onKey, onPointer, welcome, KEYS };
+  // Used by the Christmas mode
+  function playPiano(midi) { if (!piano.play(midi)) synthPiano(midi); }
+
+  return { onKey, onPointer, welcome, load, playPiano, KEYS };
 })();

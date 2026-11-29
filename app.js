@@ -1093,6 +1093,7 @@ function showMode(mode) {
   settings.mode = mode;
   document.querySelectorAll('.mode').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
   document.querySelectorAll('.normal-only').forEach((el) => { el.hidden = mode !== 'normal'; });
+  document.querySelectorAll('#mode-help .help').forEach((el) => { el.hidden = el.dataset.help !== mode; });
 }
 document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', () => showMode(b.dataset.mode)));
 showMode(['music', 'christmas'].includes(settings.mode) ? settings.mode : 'normal');

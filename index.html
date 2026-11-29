@@ -28,6 +28,42 @@
         </button>
       </div>
 
+      <!-- Explanation of the selected mode (shown by showMode in app.js) -->
+      <div id="mode-help">
+        <div class="help" data-help="normal">
+          <h2>Comment ça marche ?</h2>
+          <ul>
+            <li>⌨️ Chaque touche fait apparaître <b>toujours la même chose</b> : un animal, un aliment, un fruit, un légume ou un nuage de bulles, avec une petite note de musique.</li>
+            <li>🗣️ Une voix douce dit le nom de ce qui apparaît (les bulles ne sont pas nommées).</li>
+            <li>🔤 Les animaux et aliments les plus connus sont sur les touches seules ; les autres s'obtiennent avec <b>Maj</b>, <b>Option</b> ou <b>Maj + Option</b>.</li>
+            <li>👂 Dites « chien », « pizza », « meuh »… et l'image apparaît en grand.</li>
+            <li>🎤 Chanter ou parler fait un halo de couleur et des bulles ; taper dans les mains fait exploser des confettis.</li>
+            <li>🫧 Espace ou Entrée : une pluie de bulles. Au doigt ou à la souris : un élément là où on touche.</li>
+          </ul>
+        </div>
+        <div class="help" data-help="music" hidden>
+          <h2>Comment ça marche ?</h2>
+          <ul>
+            <li>🎹 Chaque rangée du clavier est un instrument, et chaque touche joue toujours la même note.</li>
+            <li>🔢 Rangée des chiffres : sons rigolos et instruments (violon, trompette, saxophone, flûte, harpe, xylophone…).</li>
+            <li>🎹 Rangée A Z E R T Y… : piano, une note différente sur chaque touche.</li>
+            <li>🎸 Rangée Q S D F G… : guitare.</li>
+            <li>🥁 Rangée W X C V B… : batterie (grosse caisse, caisse claire, cymbales, toms…). Espace : grosse caisse + cymbale.</li>
+            <li>🫧 Une bulle avec l'instrument apparaît à l'endroit de la touche. Sur un écran tactile, l'écran est découpé en 4 bandes comme le clavier.</li>
+          </ul>
+        </div>
+        <div class="help" data-help="christmas" hidden>
+          <h2>Comment ça marche ?</h2>
+          <ul>
+            <li>🎶 Chaque touche joue <b>la note suivante</b> d'un chant de Noël : c'est bébé qui joue l'air, à son rythme.</li>
+            <li>🎄 Les chants s'enchaînent : Vive le vent, Douce nuit, Mon beau sapin, We wish you a merry Christmas.</li>
+            <li>❄️ Il neige en continu ; chaque touche ajoute un flocon et fait apparaître un Père Noël, un sapin, un cadeau, un bonhomme de neige…</li>
+            <li>🎅 De temps en temps, le Père Noël dit « Ho, ho, ho ! », et « Joyeux Noël ! » à la fin de chaque chant.</li>
+            <li>🔔 Des carillons sonnent au début, à la fin des chants, parfois tout seuls, et avec Espace ou Entrée.</li>
+          </ul>
+        </div>
+      </div>
+
       <div class="options">
         <label><input type="checkbox" id="opt-sound" checked /> 🎵 Musique</label>
         <label><input type="checkbox" id="opt-mic" checked /> 🎤 Réagir au micro</label>

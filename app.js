@@ -62,8 +62,11 @@ const ANIMALS = [
   ['🦀', 'crabe', []],
 ];
 
-// Fruits & vegetables: same format as ANIMALS, also named and recognized by voice
+// Food, fruits & vegetables: same format as ANIMALS, also named and recognized by voice
 const FOODS = [
+  ['🍕', 'pizza', []],
+  ['🍔', 'hamburger', ['burger']],
+  ['🍣', 'sushi', ['sushis']],
   ['🍎', 'pomme', []],
   ['🍐', 'poire', []],
   ['🍊', 'orange', ['clementine', 'mandarine']],
@@ -103,11 +106,52 @@ const NAMED = [...ANIMALS, ...FOODS];
 const BUBBLE_HUES = [0, 28, 52, 125, 190, 215, 275, 330];
 
 // Everything a key can produce: one animal, or a cloud of bubbles of one color.
-// Each key is bound to exactly one item (see itemForKey). Bubbles are never named.
+// Bubbles are never named.
 const CATALOG = [
   ...NAMED.map(([emoji, name]) => ({ type: 'animal', emoji, name })), // 'animal' = any named emoji
-  ...BUBBLE_HUES.flatMap((hue) => [{ type: 'bubble', hue }, { type: 'bubble', hue }]),
+  ...BUBBLE_HUES.map((hue) => ({ type: 'bubble', hue })),
 ];
+
+// The 48 character keys of the keyboard (physical positions, any layout)
+const CHAR_KEYS = [
+  'Backquote', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal',
+  'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight',
+  'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Backslash',
+  'IntlBackslash', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash',
+];
+
+// Every named item gets its own key, so none is unreachable: there are more items than keys,
+// so the character keys have two layers (without / with Shift). The first animals and foods
+// of the lists (the best-known ones) go on the main layer; bubbles fill the remaining slots.
+// The layout is fixed: a key always gives the same item.
+const KEY_ITEMS = (() => {
+  const animals = CATALOG.filter((it) => it.type === 'animal' && ANIMALS.some((a) => a[1] === it.name));
+  const foods = CATALOG.filter((it) => it.type === 'animal' && FOODS.some((f) => f[1] === it.name));
+  const bubbles = CATALOG.filter((it) => it.type === 'bubble');
+  const n = CHAR_KEYS.length;
+  const main = [...animals.slice(0, 28), ...foods.slice(0, 12)];
+  const second = [...animals.slice(28), ...foods.slice(12)];
+  const fill = (layer) => {
+    for (let i = 0; layer.length < n; i++) layer.push(bubbles[i % bubbles.length]);
+    // Deterministic shuffle (fixed seed) so bubbles and items are spread over the keyboard
+    let seed = 12345;
+    for (let i = layer.length - 1; i > 0; i--) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      const j = seed % (i + 1);
+      [layer[i], layer[j]] = [layer[j], layer[i]];
+    }
+    return layer;
+  };
+  fill(main);
+  fill(second);
+  if (main.length > n || second.length > n) console.warn('Too many items for the keyboard');
+  const map = new Map();
+  CHAR_KEYS.forEach((code, i) => {
+    map.set(code, main[i]);
+    map.set('Shift+' + code, second[i]);
+  });
+  return map;
+})();
 
 // Pentatonic scale (C major): always sounds nice, whatever the baby types
 const NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
@@ -698,9 +742,14 @@ function hashKey(str) {
   return h >>> 0;
 }
 
-// Uses the physical key (e.code), so Shift / Caps Lock / keyboard layout don't change the result
+// Uses the physical key (e.code), so Caps Lock / keyboard layout don't change the result.
+// Character keys use the fixed layout above (Shift = second layer); other keys
+// (Space, Enter, arrows, numpad…) are hashed over the whole catalog.
 function itemForKey(e) {
-  return CATALOG[hashKey(e.code || e.key || '') % CATALOG.length];
+  const code = e.code || e.key || '';
+  return KEY_ITEMS.get((e.shiftKey ? 'Shift+' : '') + code)
+    || KEY_ITEMS.get(code)
+    || CATALOG[hashKey(code) % CATALOG.length];
 }
 
 // Spawns a catalog item (same look every time): an animal, named out loud,

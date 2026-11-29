@@ -39,7 +39,7 @@ The start screen offers two modes:
 
 | Action | Reaction |
 | --- | --- |
-| Any key | Always the same thing for a given key: an animal, fruit or vegetable (named out loud) or a cloud of bubbles of one color (not named), plus the key's note |
+| Any key | Always the same thing for a given key: an animal, a food, fruit or vegetable (named out loud) or a cloud of bubbles of one color (not named), plus the key's note. Every item has its own key: the best-known ones without Shift, the others with Shift (fixed layout in `KEY_ITEMS`, `app.js`) |
 | Saying an animal, fruit or vegetable (« chien », « meuh », « pomme de terre »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
 | Space / Enter | Shower of bubbles |
 | Touch / click | Random item where you touched (also named), confetti trail when dragging |

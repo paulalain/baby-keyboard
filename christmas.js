@@ -97,7 +97,7 @@ const Christmas = (() => {
   function loadClips() {
     for (const name of ['hohoho', 'joyeux-noel']) {
       if (clips[name]) continue;
-      fetch(`audio/noel/${name}.mp3`)
+      fetch(`audio/noel/${name}.m4a`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
         .then((b) => actx.decodeAudioData(b))
         .then((buf) => { clips[name] = buf; })
@@ -126,6 +126,54 @@ const Christmas = (() => {
     burst(W / 2, H / 2, 0, 24, 1.3);
   }
 
+  // ---------- Carillons (church-like bells, synthesized) ----------
+  // Bell partials (ratio to the note, loudness, duration factor): the "hum" below, the
+  // slightly sharp minor third that makes a bell sound like a bell, and bright overtones.
+  const BELL = [[0.5, 0.35, 1.4], [1, 0.5, 1], [1.19, 0.25, 0.8], [1.5, 0.18, 0.7], [2, 0.3, 0.6], [2.51, 0.12, 0.4], [3.01, 0.08, 0.3]];
+  function bell(midi, t, vol = 0.18) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    const dur = 3.2;
+    for (const [ratio, amp, d] of BELL) {
+      const g = actx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol * amp, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * d);
+      g.connect(master);
+      const o = actx.createOscillator();
+      o.frequency.value = f * ratio;
+      o.connect(g); o.start(t); o.stop(t + dur * d + 0.05);
+    }
+  }
+
+  // Patterns in C major (MIDI notes); the Westminster ones are the classic clock-tower chimes
+  const CHIMES = [
+    [76, 72, 74, 67, 67, 74, 76, 72],     // Westminster
+    [72, 76, 74, 67, 72, 74, 76, 72],     // Westminster (another quarter)
+    [84, 83, 81, 79, 77, 76, 74, 72],     // falling scale, like a bell tower ringing down
+    [72, 79, 76, 84, 79, 88],             // rising arpeggio
+  ];
+  let chime = 0;
+  let nextChime = 0;
+  let lastChime = 0;
+  function carillon(short) {
+    if (!actx || !settings.sound) return;
+    const t0 = actx.currentTime + 0.02;
+    const notes = short ? [84, 79, 76] : CHIMES[chime++ % CHIMES.length];
+    const step = short ? 0.14 : 0.42;
+    notes.forEach((m, i) => bell(m, t0 + i * step, short ? 0.12 : 0.16));
+    markSelfSound((notes.length * step + 2) * 1000);
+    if (!short) { // golden bells flying up
+      for (let i = 0; i < 3; i++) {
+        setTimeout(() => {
+          const p = spawnShape({ type: 'animal', animal: ['🔔', ''], x: W * (0.25 + i * 0.25), y: H * 0.3, hue: 50 });
+          p.vy = -40;
+        }, i * 300);
+      }
+    }
+    lastChime = performance.now();
+    nextChime = lastChime + rand(25000, 40000);
+  }
+
   // ---------- Input ----------
   const canPlay = makeLimiter(6, 5); // mashing can't turn the carol into noise
   let lastItem = 0;
@@ -142,18 +190,31 @@ const Christmas = (() => {
     const now = performance.now();
     if (now - lastItem > 450) {
       lastItem = now;
-      spawnShape({ type: 'animal', animal: [pick(ITEMS), ''], x, y, hue: pick(HUES) });
+      const emoji = pick(ITEMS);
+      spawnShape({ type: 'animal', animal: [emoji, ''], x, y, hue: pick(HUES) });
+      if (emoji === '🔔') carillon(true); // a little ding-ding-ding with the bell
     } else {
       burst(x, y, pick(HUES), 6, 0.6);
     }
 
-    if (ended) { hoHoHo(true); return; }
+    if (ended) { // end of the carol: carillon, then "Ho ho ho, joyeux Noël"
+      carillon(false);
+      setTimeout(() => hoHoHo(true), 1800);
+      return;
+    }
+    // now and then, a carillon rings by itself
+    if (now > nextChime && Math.random() < 0.05) { carillon(false); return; }
     hoHoHo(false);
   }
 
   function onKey(e) {
     if (e.repeat && Math.random() < 0.7) return; // key held down: slow down
     const code = e.code || e.key || '';
+    // Space / Enter: the carillon rings (not too often)
+    if ((code === 'Space' || code === 'Enter') && performance.now() - lastChime > 4000) {
+      carillon(false);
+      return;
+    }
     // the item appears roughly where the key sits on the keyboard
     const i = CHAR_KEYS.indexOf(code);
     const ROW_STARTS = [0, 13, 25, 37]; // CHAR_KEYS rows: digits, top, middle, bottom
@@ -171,6 +232,8 @@ const Christmas = (() => {
     loadClips();
     song = 0; note = 0;
     nextHoHo = performance.now() + 8000;
+    nextChime = performance.now() + 20000;
+    setTimeout(() => carillon(false), 600);
     for (let i = 0; i < 12; i++) setTimeout(() => snowflake(rand(20, W - 20), rand(-60, -10), Math.random() < 0.5), i * 150);
     ['🎄', '🎅', '🎁'].forEach((emoji, i) => setTimeout(() => {
       spawnShape({ type: 'animal', animal: [emoji, ''], x: W * (0.3 + i * 0.2), y: H * 0.5, hue: HUES[i] });

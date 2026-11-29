@@ -38,7 +38,9 @@ The start screen offers two modes:
   "plays" the tune at their own pace: Vive le vent (Jingle Bells), Douce nuit (Silent Night),
   Mon beau sapin (O Tannenbaum) and We Wish You a Merry Christmas, one after the other (all public domain).
   Snow falls all the time; each key adds a snowflake and a Santa, a Christmas tree, a present, a snowman…
-  Now and then (and at the end of each carol) Santa says « Oh oh oh ! ».
+  Now and then (and at the end of each carol) Santa says « Ho ho ho ! ».
+  Synthesized church bells (carillons) ring at the start, at the end of each carol, now and then,
+  with each 🔔 that appears, and on Space / Enter.
 
 ## What happens (Normal mode)
 
@@ -97,7 +99,7 @@ On an iPad, Guided Access locks everything.
 - `index.html` — start screen and canvas
 - `style.css` — styles
 - `music.js` — Music mode (keyboard rows, sampled instruments, synthesized drums and effects)
-- `christmas.js` — Christmas mode (carols, snow, Santa's « Oh oh oh », recorded in `audio/noel` with edge-tts, voice fr-FR-HenriNeural)
+- `christmas.js` — Christmas mode (carols, carillons, snow, Santa's « Ho ho ho » in `audio/noel`: edge-tts voices en-US-GuyNeural and fr-FR-HenriNeural, slowed down and deepened)
 - `audio/piano`, `audio/guitar`, `audio/other` — instrument samples
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names

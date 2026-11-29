@@ -21,7 +21,8 @@ OUT = ROOT / "audio"
 
 def slug(name: str) -> str:
     """Must match voiceSlug() in app.js."""
-    s = unicodedata.normalize("NFD", name.lower())
+    s = name.lower().replace("œ", "oe").replace("æ", "ae")
+    s = unicodedata.normalize("NFD", s)
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
     return re.sub(r"[^a-z]+", "-", s).strip("-")
 
@@ -50,7 +51,7 @@ async def main() -> None:
         if path.exists() and not args.force:
             continue
         # The exclamation mark gives a lively, child-friendly intonation
-        text = name[0].upper() + name[1:] + " !"
+        text = name[0].upper() + name[1:].replace("’", "'") + " !"
         await edge_tts.Communicate(text, args.voice, rate=args.rate, pitch=args.pitch).save(str(path))
         print("✓", path.name)
 

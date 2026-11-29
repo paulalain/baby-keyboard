@@ -64,17 +64,27 @@ const ANIMALS = [
 
 // Food, fruits & vegetables: same format as ANIMALS, also named and recognized by voice
 const FOODS = [
+  // The first 12 go on the main keyboard layer (no modifier key)
   ['🍕', 'pizza', []],
   ['🍔', 'hamburger', ['burger']],
-  ['🍣', 'sushi', ['sushis']],
+  ['🍟', 'frites', ['frite']],
+  ['🍣', 'sushi', []],
   ['🍎', 'pomme', []],
+  ['🍌', 'banane', []],
+  ['🍓', 'fraise', []],
+  ['🍰', 'gâteau', ['gateaux']],
+  ['🍦', 'glace', ['crème glacée']],
+  ['🍫', 'chocolat', []],
+  ['🥐', 'croissant', []],
+  ['🥕', 'carotte', []],
+  // Fruits
+  ['🍏', 'pomme verte', []],
   ['🍐', 'poire', []],
   ['🍊', 'orange', ['clementine', 'mandarine']],
   ['🍋', 'citron', []],
-  ['🍌', 'banane', []],
   ['🍉', 'pastèque', []],
+  ['🍈', 'melon', []],
   ['🍇', 'raisin', []],
-  ['🍓', 'fraise', []],
   ['🫐', 'myrtille', []],
   ['🍒', 'cerise', []],
   ['🍑', 'pêche', []],
@@ -82,6 +92,8 @@ const FOODS = [
   ['🍍', 'ananas', []],
   ['🥥', 'noix de coco', ['coco']],
   ['🥝', 'kiwi', []],
+  ['🫒', 'olive', []],
+  // Vegetables, nuts
   ['🍅', 'tomate', []],
   ['🍆', 'aubergine', []],
   ['🥑', 'avocat', []],
@@ -91,12 +103,66 @@ const FOODS = [
   ['🫑', 'poivron', []],
   ['🌶️', 'piment', []],
   ['🌽', 'épi de maïs', []], // not just "maïs": it sounds like "mais" (but), a very common word
-  ['🥕', 'carotte', []],
   ['🥔', 'pomme de terre', ['pommes de terre', 'patate']],
+  ['🍠', 'patate douce', []],
   ['🧅', 'oignon', []],
+  ['🧄', 'ail', []],
+  ['🫚', 'gingembre', []],
   ['🍄', 'champignon', []],
   ['🫛', 'petits pois', ['petit pois']],
+  ['🫘', 'haricots', ['haricot']],
+  ['🥜', 'cacahuète', ['cacahouète']],
   ['🌰', 'châtaigne', ['marron']],
+  // Bread, breakfast, dairy
+  ['🍞', 'pain', []],
+  ['🥖', 'baguette', []],
+  ['🥨', 'bretzel', []],
+  ['🥯', 'bagel', []],
+  ['🥞', 'crêpes', ['crêpe', 'pancake']],
+  ['🧇', 'gaufre', []],
+  ['🧀', 'fromage', []],
+  ['🧈', 'beurre', []],
+  ['🥚', 'œuf', []],
+  ['🍳', 'œuf au plat', []],
+  ['🥓', 'bacon', ['lardons']],
+  ['🥣', 'céréales', ['bol de céréales']],
+  ['🥛', 'lait', ['verre de lait']],
+  ['🍼', 'biberon', []],
+  ['🧃', 'jus de fruit', ['jus']],
+  ['🍯', 'miel', []],
+  // Meals
+  ['🌭', 'hot dog', []],
+  ['🥪', 'sandwich', []],
+  ['🌮', 'tacos', ['taco']],
+  ['🌯', 'burrito', []],
+  ['🥙', 'kebab', []],
+  ['🧆', 'falafel', []],
+  ['🥩', 'steak', ['viande']],
+  ['🍗', 'poulet', ['cuisse de poulet']],
+  ['🍖', 'gigot', []],
+  ['🍝', 'spaghettis', ['spaghetti', 'pâtes']],
+  ['🍜', 'nouilles', ['ramen']],
+  ['🍲', 'soupe', []],
+  ['🍛', 'curry', []],
+  ['🍚', 'riz', []],
+  ['🍙', 'boulette de riz', ['onigiri']],
+  ['🥟', 'raviolis', ['ravioli']],
+  ['🍤', 'crevette', []],
+  ['🦪', 'huître', []],
+  ['🥘', 'paella', []],
+  ['🫕', 'fondue', []],
+  ['🍢', 'brochette', []],
+  ['🥗', 'salade composée', []],
+  ['🍿', 'pop corn', ['popcorn']],
+  // Sweets
+  ['🎂', 'gâteau d’anniversaire', ['anniversaire']],
+  ['🧁', 'cupcake', ['muffin']],
+  ['🥧', 'tarte', []],
+  ['🍩', 'donut', ['beignet']],
+  ['🍪', 'cookie', ['biscuit']],
+  ['🍮', 'flan', []],
+  ['🍬', 'bonbon', []],
+  ['🍭', 'sucette', []],
 ];
 
 // Everything that has a name: shown, spoken and recognized by voice
@@ -120,35 +186,37 @@ const CHAR_KEYS = [
   'IntlBackslash', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash',
 ];
 
-// Every named item gets its own key, so none is unreachable: there are more items than keys,
-// so the character keys have two layers (without / with Shift). The first animals and foods
-// of the lists (the best-known ones) go on the main layer; bubbles fill the remaining slots.
-// The layout is fixed: a key always gives the same item.
+// Every named item gets its own key, so none is unreachable. There are more items than keys,
+// so the character keys have several layers: none, Shift, Option/Alt, Shift+Option.
+// The first animals and foods of the lists (the best-known ones) go on the main layer;
+// bubbles fill the remaining slots. The layout is fixed: a key always gives the same item.
+const LAYERS = ['', 'Shift+', 'Alt+', 'Shift+Alt+'];
+const MAIN_ANIMALS = 28, MAIN_FOODS = 12, MIN_BUBBLES = 4; // per layer
 const KEY_ITEMS = (() => {
-  const animals = CATALOG.filter((it) => it.type === 'animal' && ANIMALS.some((a) => a[1] === it.name));
-  const foods = CATALOG.filter((it) => it.type === 'animal' && FOODS.some((f) => f[1] === it.name));
+  const named = CATALOG.filter((it) => it.type === 'animal');
+  const animals = named.slice(0, ANIMALS.length);
+  const foods = named.slice(ANIMALS.length);
   const bubbles = CATALOG.filter((it) => it.type === 'bubble');
   const n = CHAR_KEYS.length;
-  const main = [...animals.slice(0, 28), ...foods.slice(0, 12)];
-  const second = [...animals.slice(28), ...foods.slice(12)];
-  const fill = (layer) => {
-    for (let i = 0; layer.length < n; i++) layer.push(bubbles[i % bubbles.length]);
+  const layers = [[...animals.slice(0, MAIN_ANIMALS), ...foods.slice(0, MAIN_FOODS)]];
+  const rest = [...animals.slice(MAIN_ANIMALS), ...foods.slice(MAIN_FOODS)];
+  const perLayer = n - MIN_BUBBLES;
+  const count = Math.ceil(rest.length / perLayer);
+  const size = Math.ceil(rest.length / count); // spread evenly over the extra layers
+  for (let i = 0; i < rest.length; i += size) layers.push(rest.slice(i, i + size));
+  if (layers.length > LAYERS.length) console.warn('Too many items for the keyboard');
+
+  const map = new Map();
+  layers.slice(0, LAYERS.length).forEach((layer, l) => {
+    for (let i = 0; layer.length < n; i++) layer.push(bubbles[(i + l * 3) % bubbles.length]);
     // Deterministic shuffle (fixed seed) so bubbles and items are spread over the keyboard
-    let seed = 12345;
+    let seed = 12345 + l;
     for (let i = layer.length - 1; i > 0; i--) {
       seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
       const j = seed % (i + 1);
       [layer[i], layer[j]] = [layer[j], layer[i]];
     }
-    return layer;
-  };
-  fill(main);
-  fill(second);
-  if (main.length > n || second.length > n) console.warn('Too many items for the keyboard');
-  const map = new Map();
-  CHAR_KEYS.forEach((code, i) => {
-    map.set(code, main[i]);
-    map.set('Shift+' + code, second[i]);
+    CHAR_KEYS.forEach((code, i) => map.set(LAYERS[l] + code, layer[i]));
   });
   return map;
 })();
@@ -578,7 +646,9 @@ function updateMic(now) {
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
 function normalizeWord(s) {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  return s.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]+/g, ' ').trim(); // "hot-dog" == "hot dog"
 }
 
 // spoken word(s) -> animal / fruit / vegetable (with plurals: chiens, chevaux, oiseaux…)
@@ -743,11 +813,12 @@ function hashKey(str) {
 }
 
 // Uses the physical key (e.code), so Caps Lock / keyboard layout don't change the result.
-// Character keys use the fixed layout above (Shift = second layer); other keys
+// Character keys use the fixed layout above (Shift / Option = other layers); other keys
 // (Space, Enter, arrows, numpad…) are hashed over the whole catalog.
 function itemForKey(e) {
   const code = e.code || e.key || '';
-  return KEY_ITEMS.get((e.shiftKey ? 'Shift+' : '') + code)
+  const layer = (e.shiftKey ? 'Shift+' : '') + (e.altKey ? 'Alt+' : '');
+  return KEY_ITEMS.get(layer + code)
     || KEY_ITEMS.get(code)
     || CATALOG[hashKey(code) % CATALOG.length];
 }

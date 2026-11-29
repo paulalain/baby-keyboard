@@ -1,6 +1,6 @@
 # 🎈 Baby Keyboard
 
-A web app for toddlers: every key press makes an animal, a fruit, a vegetable or a cloud of bubbles appear,
+A web app for toddlers: every key press makes an animal, a food (pizza, sushi, cake…), a fruit, a vegetable or a cloud of bubbles appear,
 with a piano-like note.
 The screen also reacts to sounds picked up by the microphone.
 
@@ -39,7 +39,7 @@ The start screen offers two modes:
 
 | Action | Reaction |
 | --- | --- |
-| Any key | Always the same thing for a given key: an animal, a food, fruit or vegetable (named out loud) or a cloud of bubbles of one color (not named), plus the key's note. Every item has its own key: the best-known ones without Shift, the others with Shift (fixed layout in `KEY_ITEMS`, `app.js`) |
+| Any key | Always the same thing for a given key: an animal, a food, fruit or vegetable (named out loud) or a cloud of bubbles of one color (not named), plus the key's note. Every item has its own key: the best-known ones on their own, the others with Shift, Option or Shift+Option (fixed layout in `KEY_ITEMS`, `app.js`) |
 | Saying an animal, fruit or vegetable (« chien », « meuh », « pomme de terre »…) | The animal appears big, with its name (Chrome, Edge, Safari) |
 | Space / Enter | Shower of bubbles |
 | Touch / click | Random item where you touched (also named), confetti trail when dragging |

@@ -99,7 +99,7 @@ On an iPad, Guided Access locks everything.
 - `index.html` — start screen and canvas
 - `style.css` — styles
 - `music.js` — Music mode (keyboard rows, sampled instruments, synthesized drums and effects)
-- `christmas.js` — Christmas mode (carols, carillons, snow, Santa's « Ho ho ho » in `audio/noel`: edge-tts voices en-US-GuyNeural and fr-FR-HenriNeural, slowed down and deepened)
+- `christmas.js` — Christmas mode (carols, carillons, snow, Santa's « Ho ho ho » in `audio/noel`: edge-tts voice fr-FR-HenriNeural, slowed down and deepened)
 - `audio/piano`, `audio/guitar`, `audio/other` — instrument samples
 - `app.js` — animals and bubbles, animation, audio (Web Audio), microphone, voice playback and speech recognition
 - `audio/` — recorded names
